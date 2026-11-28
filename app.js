@@ -1989,120 +1989,79 @@ function bouwVogels() {
   };
 }
 
-let actiefLiveHokje = null;
-function zetViewportVoorHokje(hokjeEl) {
-  actiefLiveHokje = hokjeEl || null;
-  const b = doek.clientWidth, h = doek.clientHeight;
-  if (!b || !h || !rand) return;
-  const dpr = renderer.getPixelRatio();
-  let vx = 0, vy = 0, vw = b, vh = h;
-  if (actiefLiveHokje) {
-    const dr = doek.getBoundingClientRect();
-    const hr = actiefLiveHokje.getBoundingClientRect();
-    if (hr.width > 12 && hr.height > 12) {
-      vx = Math.max(0, hr.left - dr.left);
-      const top = Math.max(0, hr.top - dr.top);
-      vw = Math.min(b - vx, hr.width);
-      vh = Math.min(h - top, hr.height);
-      vy = Math.max(0, h - top - vh);
-      renderer.setScissorTest(true);
-      renderer.setViewport(vx, vy, vw, vh);
-      renderer.setScissor(vx, vy, vw, vh);
-    } else {
-      renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, b, h);
-    }
-  } else {
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, b, h);
-  }
-  camera.aspect = vw / Math.max(1, vh);
-  camera.updateProjectionMatrix();
-  const pxW = Math.max(1, Math.round(vw * dpr));
-  const pxH = Math.max(1, Math.round(vh * dpr));
-  for (const lm of [lijn.material, pLijnMat]) {
-    if (!lm) continue;
-    const u = lm.uniforms;
-    u.uRes.value.set(pxW, pxH);
-    u.uLijn.value = HAND.lijn * dpr * lijnMaat;
-    u.uBibber.value = HAND.bibber * dpr;
-    u.uGolf.value = HAND.golf * dpr;
-  }
-  rand.uniforms.maat.value.set(pxW, pxH);
-  rand.uniforms.dikte.value = HAND.lijn * 0.72 * dpr * lijnMaat;
-  if (pRandMat) {
-    pRandMat.uniforms.maat.value.set(pxW, pxH);
-    pRandMat.uniforms.dikte.value = HAND.lijn * 1.18 * dpr * lijnMaat;
-  }
-}
-
 function maat() {
   const b = doek.clientWidth, h = doek.clientHeight;
   if (!b || !h || !rand) return;
   renderer.setSize(b, h, false);
-  zetViewportVoorHokje(actiefLiveHokje);
+  camera.aspect = b / h;
+  camera.updateProjectionMatrix();
+  const px = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const dpr = renderer.getPixelRatio();
+  for (const lm of [lijn.material, pLijnMat]) {
+    if (!lm) continue;
+    const u = lm.uniforms;
+    u.uRes.value.copy(px);
+    u.uLijn.value = HAND.lijn * dpr * lijnMaat;
+    u.uBibber.value = HAND.bibber * dpr;
+    u.uGolf.value = HAND.golf * dpr;
+  }
+  rand.uniforms.maat.value.copy(px);
+  rand.uniforms.dikte.value = HAND.lijn * 0.72 * dpr * lijnMaat;
+  if (pRandMat) {
+    pRandMat.uniforms.maat.value.copy(px);
+    pRandMat.uniforms.dikte.value = HAND.lijn * 1.18 * dpr * lijnMaat;
+  }
 }
 
 function stopRondleiding() {
   if (!rondleiding) return;
   rondleiding = null;
-  const knop = document.getElementById('rondleiding');
-  if (knop) { knop.setAttribute('aria-pressed', 'false'); knop.textContent = 'Rondleiding'; }
   werkCartoucheBij();
 }
 
 const kaderEl = document.querySelector('.kader');
-const bijschriftEl = document.getElementById('strip-bijschrift');
-const ballonEl = document.getElementById('strip-ballon');
-const ballonSprekerEl = document.getElementById('ballon-spreker');
-const ballonTekstEl = document.getElementById('ballon-tekst');
-const keuzeEl = document.getElementById('verhaal-keuze');
+const knipEl = document.getElementById('scene-knip');
+const verhaalBalkEl = document.getElementById('verhaal-balk');
+const verhaalLabelEl = document.getElementById('verhaal-label');
+const verhaalTekstEl = document.getElementById('verhaal-tekst');
+const stapPunten = Array.from(document.querySelectorAll('.stap-punt'));
+const verhaalKnoppenEl = verhaalBalkEl ? verhaalBalkEl.querySelector('.verhaal-knoppen') : null;
+const volgendeKnop = document.getElementById('volgende-knop');
 const overslaanKnop = document.getElementById('overslaan-knop');
+const keuzeEl = document.getElementById('verhaal-keuze');
 
-const stripBoekEl = document.getElementById('strip-boek');
-const stripGridEl = document.getElementById('strip-grid');
-const uitbraakEl = document.getElementById('uitbraak-laag');
-const omslagEl = document.getElementById('pagina-omslag');
-const HOKJES = {
-  a: { el: document.getElementById('hokje-a'), img: document.getElementById('hokje-a-img'), tijd: document.getElementById('hokje-a-tijd') },
-  b: { el: document.getElementById('hokje-b'), img: document.getElementById('hokje-b-img'), tijd: document.getElementById('hokje-b-tijd') },
-  c: { el: document.getElementById('hokje-c'), img: document.getElementById('hokje-c-img'), tijd: document.getElementById('hokje-c-tijd') },
-};
-
-// Preload alle 7 handgetekende Klare-Lijn limited-cel frames zodat elke wissel 0 ms kost
-const CEL_BRONNEN = [
-  'cels/terras-0.webp', 'cels/terras-1.webp',
-  'cels/porsche-dag-0.webp', 'cels/porsche-dag-1.webp',
-  'cels/monastic-nacht-0.webp', 'cels/monastic-nacht-1.webp', 'cels/monastic-nacht-2.webp',
-];
-CEL_BRONNEN.forEach((src) => { const i = new Image(); i.src = src; });
-
-const STAART_SVG = '<svg class="staart" viewBox="0 0 26 22" aria-hidden="true"><path d="M4,0 Q6,13 1,21 Q15,13 22,0 Z" fill="#fffdf6" stroke="#0b0e12" stroke-width="2.5" stroke-linejoin="round"/><path d="M4,-1 L22,-1" stroke="#fffdf6" stroke-width="4"/></svg>';
-
-let laatsteBallonSleutel = '';
+let laatsteBalkSleutel = '';
 let laatsteKeuzeSleutel = '';
 let actieveKeuzeActies = [];
-let laatsteUitbraakSleutel = '';
-let huidigeStripPagina = 0;
-let bevriesCanvas = null;
+let knipTimer = null;
 
-function toonBallon(sprekerCode, sprekerNaam, tekst) {
-  if (!ballonEl) return;
-  const sl = `${sprekerCode}|${tekst}`;
+function doeSceneKnip() {
+  if (!knipEl || isAfdruk) return;
+  knipEl.classList.add('aan');
+  clearTimeout(knipTimer);
+  knipTimer = setTimeout(() => knipEl.classList.remove('aan'), 170);
+}
+
+function toonVerhaalBalk(stapIdx, label, tekst, toonVolgende = true, toonKnoppen = true) {
+  if (!verhaalBalkEl) return;
   if (!tekst) {
-    ballonEl.hidden = true;
-    laatsteBallonSleutel = '';
+    verhaalBalkEl.hidden = true;
+    laatsteBalkSleutel = '';
     return;
   }
-  if (sl !== laatsteBallonSleutel) {
-    laatsteBallonSleutel = sl;
-    ballonEl.dataset.spreker = sprekerCode || '';
-    if (ballonSprekerEl) ballonSprekerEl.textContent = sprekerNaam || '';
-    if (ballonTekstEl) ballonTekstEl.textContent = tekst;
-    ballonEl.hidden = true;
-    void ballonEl.offsetWidth;
+  const sl = `${stapIdx}|${label}|${tekst}|${toonVolgende}|${toonKnoppen}`;
+  if (sl !== laatsteBalkSleutel) {
+    laatsteBalkSleutel = sl;
+    if (verhaalLabelEl) verhaalLabelEl.textContent = label;
+    if (verhaalTekstEl) verhaalTekstEl.textContent = tekst;
+    stapPunten.forEach((p, idx) => {
+      p.classList.toggle('actief', idx === stapIdx);
+      p.classList.toggle('klaar', idx < stapIdx);
+    });
+    if (volgendeKnop) volgendeKnop.hidden = !toonVolgende;
+    if (verhaalKnoppenEl) verhaalKnoppenEl.hidden = !toonKnoppen;
   }
-  ballonEl.hidden = isAfdruk && !window._toonUIInAfdruk;
+  verhaalBalkEl.hidden = isAfdruk && !window._toonUIInAfdruk;
 }
 
 function toonKeuzes(sleutel, items) {
@@ -2129,121 +2088,21 @@ function toonKeuzes(sleutel, items) {
   keuzeEl.hidden = isAfdruk && !window._toonUIInAfdruk;
 }
 
-function zetRegieUI(inRegie, inStrip = false) {
+function zetRegieUI(inRegie) {
   stuur.enabled = !inRegie;
-  if (kaderEl) {
-    kaderEl.classList.toggle('in-regie', inRegie);
-    kaderEl.classList.toggle('in-strip', inStrip);
-  }
-  if (bijschriftEl) bijschriftEl.hidden = true;
-  if (overslaanKnop) overslaanKnop.hidden = !inRegie || (isAfdruk && !window._toonUIInAfdruk);
+  if (kaderEl) kaderEl.classList.toggle('in-regie', inRegie);
 }
-
-function zetHokje(naam, { staat = 'verborgen', live3d = false, src = null, tijd = '' } = {}) {
-  const h = HOKJES[naam];
-  if (!h || !h.el) return;
-  h.el.dataset.staat = staat;
-  h.el.classList.toggle('is-live3d', live3d);
-  if (h.tijd) {
-    h.tijd.hidden = !tijd;
-    if (tijd) h.tijd.textContent = tijd;
-  }
-  if (h.img) {
-    if (live3d || staat === 'verborgen') {
-      h.img.hidden = true;
-    } else if (src !== null) {
-      if (h.img.dataset.src !== src) {
-        h.img.dataset.src = src;
-        h.img.src = src;
-      }
-      h.img.hidden = false;
-    }
-  }
-}
-
-function bereidStripPaginaVoor(pagNr) {
-  if (!stripBoekEl || !stripGridEl) return;
-  huidigeStripPagina = pagNr;
-  stripBoekEl.hidden = false;
-  stripBoekEl.classList.remove('is-openend');
-  stripGridEl.dataset.pagina = String(pagNr);
-  if (omslagEl) omslagEl.hidden = true;
-  for (const k of ['a', 'b', 'c']) {
-    if (HOKJES[k].img) { HOKJES[k].img.dataset.src = ''; HOKJES[k].img.removeAttribute('src'); }
-    zetHokje(k, { staat: 'verborgen', live3d: false, src: null, tijd: '' });
-  }
-  if (uitbraakEl) uitbraakEl.innerHTML = '';
-  laatsteUitbraakSleutel = '';
-}
-
-function zetLiveStripHokje(naam) {
-  const el = naam ? HOKJES[naam]?.el : null;
-  if (stripBoekEl) stripBoekEl.classList.toggle('geen-live3d', !el);
-  for (const k of ['a', 'b', 'c']) {
-    HOKJES[k].el?.classList.toggle('is-live3d', k === naam);
-  }
-  zetViewportVoorHokje(el);
-}
-
-// Bevriest het actieve live-3D striphokje als scherp stripplaatje zodat het zichtbaar blijft naast het volgende hokje!
-function bevriesLiveHokje(naam) {
-  const h = HOKJES[naam];
-  if (!h || !h.el || !h.img) return;
-  const dr = doek.getBoundingClientRect();
-  const hr = h.el.getBoundingClientRect();
-  if (hr.width < 12 || hr.height < 12 || dr.width < 12) return;
-  const dpr = renderer.getPixelRatio();
-  // Zorg dat de nieuwste 3D-stand al in het canvas staat voordat we hem uitknippen
-  stuur.update();
-  const uPxVal = camera.projectionMatrix.elements[5] * lijn.material.uniforms.uRes.value.y * 0.5;
-  lijn.material.uniforms.uPx.value = uPxVal;
-  if (pLijnMat) pLijnMat.uniforms.uPx.value = uPxVal;
-  renderer.render(scene, camera);
-
-  const sx = Math.max(0, Math.round((hr.left - dr.left) * dpr));
-  const sy = Math.max(0, Math.round((hr.top - dr.top) * dpr));
-  const sw = Math.max(1, Math.min(doek.width - sx, Math.round(hr.width * dpr)));
-  const sh = Math.max(1, Math.min(doek.height - sy, Math.round(hr.height * dpr)));
-  if (!bevriesCanvas) bevriesCanvas = document.createElement('canvas');
-  bevriesCanvas.width = sw;
-  bevriesCanvas.height = sh;
-  const ctx = bevriesCanvas.getContext('2d');
-  ctx.drawImage(doek, sx, sy, sw, sh, 0, 0, sw, sh);
-  const url = bevriesCanvas.toDataURL('image/jpeg', 0.90);
-  h.img.dataset.src = url;
-  h.img.src = url;
-  h.img.hidden = false;
-  h.el.dataset.staat = 'klaar';
-  h.el.classList.remove('is-live3d');
-}
-
-// Rendert Kuifje-spraakballonnen, geluidseffecten & uitbrekende bewegingsstrepen OVER de witte stripkaders heen
-function zetUitbraak(sleutel, html) {
-  if (!uitbraakEl || sleutel === laatsteUitbraakSleutel) return;
-  laatsteUitbraakSleutel = sleutel;
-  uitbraakEl.innerHTML = html;
-}
-
-const kuifjeBallon = (tekst, stijl, staart = 'staart-onder-links') =>
-  `<div class="kuifje-ballon ${staart}" style="${stijl}">${tekst}${STAART_SVG}</div>`;
 
 function stopIntro(autoParkeren = false) {
   const wasActief = !!intro;
   intro = null;
-  zetLiveStripHokje(null);
-  if (stripBoekEl) {
-    stripBoekEl.hidden = true;
-    stripBoekEl.classList.remove('is-openend', 'geen-live3d');
-  }
-  if (omslagEl) omslagEl.hidden = true;
-  if (uitbraakEl) uitbraakEl.innerHTML = '';
-  laatsteUitbraakSleutel = '';
-  huidigeStripPagina = 0;
-  zetRegieUI(false, false);
-  toonBallon('', '', '');
+  clearTimeout(knipTimer);
+  if (knipEl) knipEl.classList.remove('aan');
+  zetRegieUI(false);
+  toonVerhaalBalk(-1, '', '', false);
   toonKeuzes('', null);
   const knop = document.getElementById('intro-knop');
-  if (knop) { knop.setAttribute('aria-pressed', 'false'); knop.textContent = 'Speel strip'; }
+  if (knop) { knop.setAttribute('aria-pressed', 'false'); knop.textContent = 'Verhaal'; }
   if (porsche) {
     porsche.group.visible = true;
     porsche.uitlaatGroep.visible = false;
@@ -2259,295 +2118,190 @@ function stopIntro(autoParkeren = false) {
   if (wasActief) werkCartoucheBij();
 }
 
-// ---- Levendig 2-pagina geanimeerd Belgisch stripboek "Het nieuwe adres in Blaricum" (Overdag -> 's Avonds):
-//   PAGINA 1 (Overdag · 15:40, zonnig daglicht):
-//     p1_terras   : Hokje A (2-frame limited cel: terras Bistrot Chapeau + Kuifje-spraakballonnen over witte rand)
-//     p1_kruising : Hokje B (Live 3D DAG: zonnige kruising langs handwijzer & solide 3D-figuren)
-//     p1_porsche  : Hokje C (2-frame limited cel: 911 Turbo start + uitbrekende koplampstraal & "KLAK! VROEM!")
-//   OMSLAG        : Bladzijde-omslag ("DIEZELFDE AVOND · 22:14" -> 3D schakelt naar NACHT)
-//   PAGINA 2 ('s Avonds · 22:14, film-noir nacht):
-//     p2_grond    : Hokje A (Live 3D NACHT: duik naar 44 cm grondniveau + 911 raast langs + "VROOOAAM!!" over kader!)
-//     p2_boom     : Hokje B (Live 3D NACHT: achter de grote boomstam aan de Meentweg + donkere voorgevel Monastic)
-//     p2_deur     : Hokje C (3-frame limited cel: hand op bel "TRRRING!" -> KLIK hal aan -> silhouet opent deur op kier!)
-//   FINALE        : Stripkaders klappen open -> volledig interactief 3D-erf van Monastic + Kuifje-ballon & keuzekaarten!
+// ---- Rustige, volwassen 4-scènes film-noir verhaallijn "Alleen op afspraak" (100% één consistente 3D-tekenstijl!):
+//   01 kruising (6.2 s): Hoog zicht op het stille nachtelijke Blaricum met solide 3D-figuren -> zakt vloeiend naar grondniveau (44 cm).
+//   02 klinkers (5.4 s): Vaste grondcamera op 44 cm — de donkere 911 raast strak langs de lens over de klinkers.
+//   03 oprit    (6.0 s): Achter de grote boomstam & haag aan de Meentweg — 911 draait het donkere Monastic-erf op en dooft koplampen.
+//   04 hal      (slot) : Laag erfshot recht op de donkere voordeur -> stilte -> KLIK alleen halverlichting aan + schim achter halraam -> keuzes!
 const hoekVoorScherm = (h) => (camera.aspect < 1 ? Math.min(62, h + 14) : h);
 const smooth01 = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 const tmpUitOog = new THREE.Vector3();
 const tmpUitDoel = new THREE.Vector3();
 
-function pasFinale3DToe(f) {
-  const k = smooth01(f);
-  gangLichtAan = 1.0;
-  LICHT.uGangLicht.value = LICHT.uBrandt.value;
-  if (porsche) {
-    porsche.group.visible = true;
-    porsche.uitlaatGroep.visible = false;
-    porsche.zetIntroStand(1.0);
-    porsche.zetMotorLicht(0);
+function gaNaarScene(fase, metKnip = true) {
+  if (!intro) return;
+  if (metKnip) doeSceneKnip();
+  intro.fase = fase;
+  intro.t0 = performance.now();
+  toonKeuzes('', null);
+}
+
+function volgendeScene() {
+  if (!intro) return;
+  const volgorde = ['kruising', 'klinkers', 'oprit', 'hal'];
+  const idx = volgorde.indexOf(intro.fase);
+  if (idx >= 0 && idx < volgorde.length - 1) {
+    gaNaarScene(volgorde[idx + 1], true);
+  } else {
+    slaIntroOver();
   }
-  if (belHand) belHand.zetReik(0, null);
-  if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, 1.0, -1);
-  if (halSchim) halSchim.zetStaat((1 - k * 0.35) * LICHT.uBrandt.value);
-  tmpUitOog.set(14.5, 1.55, -3.05);
-  tmpUitDoel.set(8.6, 1.85, -1.25);
-  camera.position.lerpVectors(tmpUitOog, new THREE.Vector3(23.2, 2.25, 1.4), k);
-  stuur.target.lerpVectors(tmpUitDoel, new THREE.Vector3(11.0, 2.1, -0.7), k);
-  camera.fov = hoekVoorScherm(38 + 2 * k);
-  camera.updateProjectionMatrix();
 }
 
 function gaNaarVrij3D() {
   intro = null;
-  zetLiveStripHokje(null);
-  if (stripBoekEl) { stripBoekEl.hidden = true; stripBoekEl.classList.remove('is-openend', 'geen-live3d'); }
+  clearTimeout(knipTimer);
+  if (knipEl) knipEl.classList.remove('aan');
   gangLichtAan = 1.0;
   LICHT.uGangLicht.value = LICHT.uBrandt.value;
   standNaam = 'erf';
-  zetRegieUI(false, false);
-  toonBallon('', '', '');
+  zetRegieUI(false);
+  toonVerhaalBalk(-1, '', '', false);
   toonKeuzes('', null);
   if (porsche) { porsche.group.visible = true; porsche.uitlaatGroep.visible = false; porsche.zetIntroStand(1.0); porsche.zetMotorLicht(0); }
   if (belHand) belHand.zetReik(0, null);
   if (halSchim) halSchim.zetStaat(0);
   if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, 1.0, -1);
   const knop = document.getElementById('intro-knop');
-  if (knop) { knop.setAttribute('aria-pressed', 'false'); knop.textContent = 'Speel strip'; }
-  werkCartoucheBij('Het erf · Monastic', 'Alleen de halverlichting brandt · sleep om rond te kijken');
+  if (knop) { knop.setAttribute('aria-pressed', 'false'); knop.textContent = 'Verhaal'; }
+  werkCartoucheBij('Monastic · Het erf', 'Alleen de halverlichting brandt · sleep om rond te kijken');
 }
 
 function werkInteractiefVerhaalBij(nu) {
   if (!intro) return;
   const elapsed = nu - intro.t0;
+  if (lichtNaam !== 'nacht') zetTijd('nacht', true);
+  zetRegieUI(true);
+  if (belHand) belHand.zetReik(0, null);
 
-  // ---- PAGINA 1 · OVERDAG (15:40) ----
-  if (intro.fase === 'p1_terras') {
-    if (huidigeStripPagina !== 1) bereidStripPaginaVoor(1);
-    if (lichtNaam !== 'dag') zetTijd('dag', true);
-    zetRegieUI(true, true);
-    zetLiveStripHokje(null);
-    const frame = (elapsed >= 1500 && elapsed < 3100) || elapsed >= 4100 ? 'cels/terras-1.webp' : 'cels/terras-0.webp';
-    zetHokje('a', { staat: 'actief', live3d: false, src: frame, tijd: 'BLARICUM · 15:40' });
-
-    const b1 = kuifjeBallon('“HOORDE JE HET AL? DIE NIEUWE WEBBOUTIQUE ZIT GEWOON HIER IN HET DORP!”', 'left: 29%; top: 4.5%;', 'staart-onder-links');
-    const b2 = elapsed >= 1750
-      ? kuifjeBallon('“ZÓNDER NAAMBORD? EN WIE BOUWT ER DAN AL DIE SITES?”', 'left: 3.5%; top: 37%;', 'staart-boven-rechts')
-      : '';
-    zetUitbraak(elapsed >= 1750 ? 'p1a-2' : 'p1a-1', b1 + b2);
-
-    if (elapsed >= 4500) { intro.fase = 'p1_kruising'; intro.t0 = nu; }
-
-  } else if (intro.fase === 'p1_kruising') {
-    if (huidigeStripPagina !== 1) {
-      bereidStripPaginaVoor(1);
-      zetHokje('a', { staat: 'klaar', live3d: false, src: 'cels/terras-1.webp', tijd: 'BLARICUM · 15:40' });
-    } else {
-      zetHokje('a', { staat: 'klaar', live3d: false, src: 'cels/terras-1.webp', tijd: 'BLARICUM · 15:40' });
-    }
-    if (lichtNaam !== 'dag') zetTijd('dag', true);
-    zetRegieUI(true, true);
-    zetHokje('b', { staat: 'actief', live3d: true });
-    zetLiveStripHokje('b');
-
-    // Live 3D DAG-camera: glijdt vlot over de zonnige kruising langs de handwijzer & solide 3D-figuren bij Bistrot Chapeau!
-    const f = Math.min(1, elapsed / 4100);
-    const k = smooth01(f);
-    if (porsche) { porsche.group.visible = false; porsche.zetMotorLicht(0); }
-    camera.position.set(-28.5 + 8.5 * k, 4.1 - 1.3 * k, 35.5 - 8.0 * k);
-    stuur.target.set(-6.0 + 4.5 * k, 1.9, 17.5 - 2.0 * k);
-    camera.fov = hoekVoorScherm(38);
-    camera.updateProjectionMatrix();
-
-    const b1 = kuifjeBallon('“HOORDE JE HET AL? DIE NIEUWE WEBBOUTIQUE ZIT GEWOON HIER IN HET DORP!”', 'left: 29%; top: 4.5%; opacity: 0.94;', 'staart-onder-links');
-    const b3 = kuifjeBallon('“ERGENS ACHTER DE HAAG AAN DE MEENTWEG. ALLEEN OP AFSPRAAK — EN ALTIJD NA SLUITINGSTIJD…”', 'left: 48%; top: 41%;', 'staart-boven-rechts');
-    zetUitbraak('p1b', b1 + b3);
-
-    if (f >= 1) {
-      bevriesLiveHokje('b');
-      zetLiveStripHokje(null);
-      intro.fase = 'p1_porsche';
-      intro.t0 = nu;
-    }
-
-  } else if (intro.fase === 'p1_porsche') {
-    if (huidigeStripPagina !== 1) bereidStripPaginaVoor(1);
-    zetRegieUI(true, true);
-    zetLiveStripHokje(null);
-    zetHokje('a', { staat: 'klaar', live3d: false, src: 'cels/terras-1.webp', tijd: 'BLARICUM · 15:40' });
-    const gestart = elapsed >= 1550;
-    zetHokje('c', { staat: 'actief', live3d: false, src: gestart ? 'cels/porsche-dag-1.webp' : 'cels/porsche-dag-0.webp' });
-
-    const b3 = kuifjeBallon('“ERGENS ACHTER DE HAAG AAN DE MEENTWEG. ALLEEN OP AFSPRAAK…”', 'left: 49%; top: 40%; opacity: 0.92;', 'staart-boven-rechts');
-    const uitbraakStart = gestart ? `
-      <svg class="koplamp-uitbraak" style="left: -6px; top: 65%;" viewBox="0 0 240 92" aria-hidden="true">
-        <polygon points="240,34 0,4 0,88 240,56" fill="rgba(255, 224, 92, 0.88)" stroke="#0b0e12" stroke-width="3"/>
-        <line x1="215" y1="44" x2="26" y2="28" stroke="#fff9d2" stroke-width="4"/>
-      </svg>
-      <div class="strip-sfx rood" style="right: 3.5%; top: 47%;">KLAK! VROEM!</div>
-      ${kuifjeBallon('“VANAVOND OM TIEN UUR STAAT HET ONTWERP KLAAR.”', 'left: 16%; top: 47%;', 'staart-onder-rechts')}
-    ` : kuifjeBallon('“EVEN DE SCHETSEN INLADEN… STRAKS TERUG OP DE MEENTWEG.”', 'left: 16%; top: 47%;', 'staart-onder-rechts');
-    zetUitbraak(gestart ? 'p1c-1' : 'p1c-0', b3 + uitbraakStart);
-
-    if (elapsed >= 3900) { intro.fase = 'omslag'; intro.t0 = nu; }
-
-  // ---- BLADZIJDE-OMSLAG: OVERDAG -> 'S AVONDS ----
-  } else if (intro.fase === 'omslag') {
-    if (lichtNaam !== 'nacht') zetTijd('nacht', true);
-    gangLichtAan = 0;
-    LICHT.uGangLicht.value = 0;
-    zetRegieUI(true, true);
-    zetLiveStripHokje(null);
-    if (omslagEl) omslagEl.hidden = false;
-    if (elapsed >= 1050) {
-      bereidStripPaginaVoor(2);
-      intro.fase = 'p2_grond';
-      intro.t0 = nu;
-    }
-
-  // ---- PAGINA 2 · 'S AVONDS (22:14) ----
-  } else if (intro.fase === 'p2_grond') {
-    if (huidigeStripPagina !== 2) bereidStripPaginaVoor(2);
-    if (lichtNaam !== 'nacht') zetTijd('nacht', true);
-    gangLichtAan = 0;
-    LICHT.uGangLicht.value = 0;
-    zetRegieUI(true, true);
-    zetHokje('a', { staat: 'actief', live3d: true, tijd: 'DIEZELFDE AVOND · 22:14' });
-    zetLiveStripHokje('a');
-
-    // Live 3D NACHT: duik vloeiend omlaag tot 44 cm op de klinkers -> stilstaande lens terwijl de 911 rakelings voorbij raast!
-    const f = Math.min(1, elapsed / 4100);
-    const duik = f < 0.34 ? smooth01(f / 0.34) : 1.0;
+  if (intro.fase === 'kruising') {
+    // Scène 1 (6.2 s): Rustig overzicht over het nachtelijke Blaricum, daarna vloeiende afdaling tot 44 cm op de klinkers
+    const f = Math.min(1, elapsed / 6200);
+    const duik = f < 0.46 ? 0.0 : smooth01((f - 0.46) / 0.54);
     camera.position.set(
-      -26.0 + (-14.6 - (-26.0)) * duik,
-      5.2 + (0.44 - 5.2) * duik,
-      38.0 + (34.8 - 38.0) * duik,
+      -28.0 + (-14.6 - (-28.0)) * duik,
+      6.1 + (0.44 - 6.1) * duik,
+      38.5 + (34.8 - 38.5) * duik,
     );
     stuur.target.set(
-      -9.0 + (-15.5 - (-9.0)) * duik,
-      1.9 + (1.05 - 1.9) * duik,
-      20.0 + (25.0 - 20.0) * duik,
+      -7.8 + (-15.5 - (-7.8)) * duik,
+      2.0 + (1.05 - 2.0) * duik,
+      18.6 + (25.0 - 18.6) * duik,
     );
     camera.fov = hoekVoorScherm(36 + 8 * duik);
     camera.updateProjectionMatrix();
 
-    if (porsche) {
-      const rijT = f < 0.28 ? 0 : (f - 0.28) / 0.72;
-      porsche.group.visible = f >= 0.26;
-      porsche.zetMotorLicht(1.0);
-      porsche.zetIntroStand(0.06 + rijT * 0.50);
-    }
-
-    // Overlappende beweging OVER het horizontale witte stripkader zodra de 911 langs de grondcamera raast!
-    if (f >= 0.44) {
-      zetUitbraak('p2a-vroam', `
-        <svg class="snelheid-veeg" style="top: 38.5%;" viewBox="0 0 1200 76" preserveAspectRatio="none" aria-hidden="true">
-          <polygon points="0,30 1160,18 1200,34 0,48" fill="rgba(255, 226, 110, 0.86)" stroke="#0b0e12" stroke-width="2.5"/>
-          <line x1="60" y1="14" x2="980" y2="10" stroke="#0b0e12" stroke-width="5"/>
-          <line x1="220" y1="60" x2="1120" y2="54" stroke="#0b0e12" stroke-width="4"/>
-          <line x1="30" y1="68" x2="720" y2="65" stroke="#fffdf6" stroke-width="3"/>
-        </svg>
-        <div class="strip-sfx groot" style="left: 33%; top: 39.5%;">VROOOAAM!!</div>
-      `);
-    } else {
-      zetUitbraak('p2a-stil', '');
-    }
-
-    if (f >= 1) {
-      bevriesLiveHokje('a');
-      zetLiveStripHokje(null);
-      intro.fase = 'p2_boom';
-      intro.t0 = nu;
-    }
-
-  } else if (intro.fase === 'p2_boom') {
-    if (huidigeStripPagina !== 2) bereidStripPaginaVoor(2);
-    if (lichtNaam !== 'nacht') zetTijd('nacht', true);
     gangLichtAan = 0;
     LICHT.uGangLicht.value = 0;
-    zetRegieUI(true, true);
-    zetHokje('b', { staat: 'actief', live3d: true });
-    zetLiveStripHokje('b');
+    if (halSchim) halSchim.zetStaat(0);
+    if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, 0, -1);
+    if (porsche) { porsche.group.visible = false; porsche.uitlaatGroep.visible = false; porsche.zetMotorLicht(0); }
 
-    // Live 3D NACHT: van achter de grote boomstam & haag aan de Meentweg — 911 draait het donkere Monastic-erf op!
-    const f = Math.min(1, elapsed / 3800);
+    toonVerhaalBalk(
+      0,
+      '01 / 04 · BLARICUM · 22:14',
+      'Je hebt een afspraak op de Meentweg — bij een studio zonder bord aan de gevel.',
+      true,
+    );
+    toonKeuzes('', null);
+    // Geen knip nodig tussen Scène 1 en 2: de camera eindigt al exact op de grondpositie van Scène 2!
+    if (f >= 1) gaNaarScene('klinkers', false);
+
+  } else if (intro.fase === 'klinkers') {
+    // Scène 2 (5.4 s): Vaste grondcamera (44 cm) terwijl de donkere 911 rustig in beeld komt en strak langs de lens raast
+    const f = Math.min(1, elapsed / 5400);
+    camera.position.set(-14.6, 0.44, 34.8);
+    stuur.target.set(-15.5, 1.05, 25.0);
+    camera.fov = hoekVoorScherm(44);
+    camera.updateProjectionMatrix();
+
+    gangLichtAan = 0;
+    LICHT.uGangLicht.value = 0;
+    if (halSchim) halSchim.zetStaat(0);
+    if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, 0, -1);
+    if (porsche) {
+      porsche.group.visible = true;
+      porsche.zetIntroStand(0.06 + f * 0.50);
+      porsche.zetMotorLicht(1.0);
+      porsche.uitlaatGroep.visible = false; // strak noir: geen cartooneske rookwolkjes
+    }
+
+    toonVerhaalBalk(
+      1,
+      '02 / 04 · TORENLAAN',
+      'Geen kantoorpand aan de snelweg. Gewoon tussen de huizen in het dorp.',
+      true,
+    );
+    toonKeuzes('', null);
+    if (f >= 1) gaNaarScene('oprit', true);
+
+  } else if (intro.fase === 'oprit') {
+    // Scène 3 (6.0 s): Achter de grote boomstam & haag aan de Meentweg — 911 draait het donkere erf op en dooft koplampen
+    const f = Math.min(1, elapsed / 6000);
     camera.position.set(33.2, 1.50, -5.2);
     stuur.target.set(13.5, 2.35, -0.8);
     camera.fov = hoekVoorScherm(39);
     camera.updateProjectionMatrix();
 
+    gangLichtAan = 0;
+    LICHT.uGangLicht.value = 0;
+    if (halSchim) halSchim.zetStaat(0);
+    if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, 0, -1);
     if (porsche) {
       porsche.group.visible = true;
-      const pT = 0.58 + smooth01(Math.min(1, f / 0.88)) * 0.42;
+      const pT = 0.58 + smooth01(Math.min(1, f / 0.78)) * 0.42;
       porsche.zetIntroStand(pT);
-      porsche.zetMotorLicht(f < 0.86 ? 1.0 : Math.max(0, 1 - (f - 0.86) / 0.14));
+      porsche.zetMotorLicht(f < 0.80 ? 1.0 : Math.max(0, 1 - (f - 0.80) / 0.14));
+      porsche.uitlaatGroep.visible = false;
     }
 
-    zetUitbraak('p2b', `
-      <div class="strip-sfx" style="left: 34%; top: 41%; font-size: 26px; opacity: 0.92;">VROOOAAM!!</div>
-      ${kuifjeBallon('“DAAR IS HIJ… HET HELE PAND IS NOG DONKER.”', 'left: 36%; top: 52%;', 'staart-onder-links')}
-    `);
+    toonVerhaalBalk(
+      2,
+      '03 / 04 · MEENTWEG',
+      'Achter de haag ligt het pand in het donker. Even lijkt er niemand te zijn.',
+      true,
+    );
+    toonKeuzes('', null);
+    if (f >= 1) gaNaarScene('hal', true);
 
-    if (f >= 1) {
-      bevriesLiveHokje('b');
-      zetLiveStripHokje(null);
-      intro.fase = 'p2_deur';
-      intro.t0 = nu;
+  } else if (intro.fase === 'hal') {
+    // Scène 4 (slot): Kalm laag erfshot op de echte 3D-voordeur -> stilte -> KLIK halverlichting aan -> rustig silhouet -> keuzes
+    const halAan = elapsed >= 1500 ? 1.0 : 0.0;
+    const toonSchim = elapsed >= 2900 ? Math.max(0.25, 1 - smooth01((elapsed - 4600) / 2200)) : 0.0;
+    const trekTerug = elapsed < 3200 ? 0.0 : smooth01((elapsed - 3200) / 2600);
+
+    gangLichtAan = halAan;
+    LICHT.uGangLicht.value = halAan * LICHT.uBrandt.value;
+    if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, halAan, -1);
+    if (halSchim) halSchim.zetStaat(toonSchim * LICHT.uBrandt.value);
+    if (porsche) {
+      porsche.group.visible = true;
+      porsche.uitlaatGroep.visible = false;
+      porsche.zetIntroStand(1.0);
+      porsche.zetMotorLicht(0);
     }
 
-  } else if (intro.fase === 'p2_deur') {
-    if (huidigeStripPagina !== 2) bereidStripPaginaVoor(2);
-    if (lichtNaam !== 'nacht') zetTijd('nacht', true);
-    zetRegieUI(true, true);
-    zetLiveStripHokje(null);
+    tmpUitOog.set(14.5, 1.55, -3.05);
+    tmpUitDoel.set(8.6, 1.85, -1.25);
+    camera.position.lerpVectors(tmpUitOog, new THREE.Vector3(21.4, 2.15, 0.85), trekTerug);
+    stuur.target.lerpVectors(tmpUitDoel, new THREE.Vector3(10.6, 2.05, -0.85), trekTerug);
+    camera.fov = hoekVoorScherm(38 + 2 * trekTerug);
+    camera.updateProjectionMatrix();
 
-    const beat = elapsed < 1450 ? 0 : (elapsed < 2700 ? 1 : 2);
-    const celPad = beat === 0 ? 'cels/monastic-nacht-0.webp' : (beat === 1 ? 'cels/monastic-nacht-1.webp' : 'cels/monastic-nacht-2.webp');
-    zetHokje('c', { staat: 'actief', live3d: false, src: celPad });
-
-    const b5 = kuifjeBallon('“DAAR IS HIJ… HET HELE PAND IS NOG DONKER.”', 'left: 35%; top: 53%; opacity: 0.92;', 'staart-onder-links');
-    if (beat === 0) {
-      zetUitbraak('p2c-0', b5 + `
-        <div class="bel-uitbraak" style="right: 8%; top: 41.5%;">
-          <div class="strip-sfx rood" style="position: relative;">TRRRING!</div>
-        </div>
-      `);
-    } else if (beat === 1) {
-      gangLichtAan = 1.0;
-      LICHT.uGangLicht.value = LICHT.uBrandt.value;
-      zetUitbraak('p2c-1', b5 + `
-        <div class="strip-sfx" style="right: 12%; top: 43%;">*KLIK!*</div>
-      `);
+    if (elapsed < 1500) {
+      toonVerhaalBalk(3, '04 / 04 · MONASTIC', 'Even blijft het stil achter de donkere deur…', false);
+      toonKeuzes('', null);
+    } else if (elapsed < 3100) {
+      toonVerhaalBalk(3, '04 / 04 · MONASTIC', 'Dan springt alleen het licht in de hal aan.', false);
+      toonKeuzes('', null);
     } else {
-      gangLichtAan = 1.0;
-      LICHT.uGangLicht.value = LICHT.uBrandt.value;
-      zetUitbraak('p2c-2', b5 + kuifjeBallon(
-        '“KOM BINNEN. DE KOFFIE IS VERS — EN JE NIEUWE SITE STAAT KLAAR.”',
-        'right: 3%; top: 43%;',
-        'staart-onder-rechts',
-      ));
-    }
-
-    if (elapsed >= 4800) {
-      if (stripBoekEl) stripBoekEl.classList.add('is-openend');
-      zetLiveStripHokje(null);
-      intro.fase = 'finale';
-      intro.t0 = nu;
-    }
-
-  // ---- FINALE: STRIPKADERS KLAPPEN OPEN -> VOLLEDIG INTERACTIEF 3D-ERF VAN MONASTIC ----
-  } else if (intro.fase === 'finale') {
-    if (lichtNaam !== 'nacht') zetTijd('nacht', true);
-    zetLiveStripHokje(null);
-    if (stripBoekEl && elapsed >= 450) {
-      stripBoekEl.hidden = true;
-      stripBoekEl.classList.remove('is-openend', 'geen-live3d');
-    }
-    zetRegieUI(true, false);
-    const f = Math.min(1, elapsed / 2000);
-    pasFinale3DToe(f);
-
-    if (f >= 0.72) {
-      toonBallon('kuifje', 'MONASTIC · BLARICUM', '“GEEN BORD AAN DE STRAAT. WEL WEBSITES EN DIGITAAL HANDWERK — OP AFSPRAAK.”');
-      toonKeuzes('finale-keuze', [
+      toonVerhaalBalk(
+        3,
+        '04 / 04 · MONASTIC · ALLEEN OP AFSPRAAK',
+        'Welkom bij Monastic — websites en digitaal handwerk uit Blaricum.',
+        false,
+        false,
+      );
+      toonKeuzes('slot-keuze', [
         { label: '01 · Het dorp', titel: 'Verken Blaricum in 3D →', sub: 'Sleep & zoom vrij door het dorp (dag of nacht)', actie: () => gaNaarVrij3D() },
         { label: '02 · Websites', titel: 'Websites & vaste prijzen ↗', sub: 'Eigen ontwerp vanaf € 1.450 excl. btw', actie: () => { window.open('https://monastic.nl/websites/', '_blank', 'noopener'); gaNaarVrij3D(); } },
         { label: '03 · WordPress', titel: 'WordPress-check ↗', sub: 'Doorlichting met herstel (€ 249) of overstappen', actie: () => { window.open('https://monastic.nl/wordpress/', '_blank', 'noopener'); gaNaarVrij3D(); } },
@@ -2562,20 +2316,17 @@ function startIntro() {
   reis = null;
   gangLichtAan = 0;
   LICHT.uGangLicht.value = 0;
-  if (porsche) { porsche.group.visible = false; porsche.zetMotorLicht(0); }
+  if (porsche) { porsche.group.visible = false; porsche.uitlaatGroep.visible = false; porsche.zetMotorLicht(0); }
   if (halSchim) halSchim.zetStaat(0);
-  bereidStripPaginaVoor(1);
-  intro = { fase: 'p1_terras', t0: performance.now() };
-  zetRegieUI(true, true);
-  toonBallon('', '', '');
+  intro = { fase: 'kruising', t0: performance.now() };
+  zetRegieUI(true);
   toonKeuzes('', null);
   const knop = document.getElementById('intro-knop');
-  if (knop) { knop.setAttribute('aria-pressed', 'true'); knop.textContent = 'Stop strip'; }
+  if (knop) { knop.setAttribute('aria-pressed', 'true'); knop.textContent = 'Stop verhaal'; }
 }
 
 function slaIntroOver() {
   if (!intro) return;
-  if (lichtNaam !== 'nacht') zetTijd('nacht', true);
   gangLichtAan = 1.0;
   LICHT.uGangLicht.value = LICHT.uBrandt.value;
   stopIntro(true);
@@ -2832,15 +2583,19 @@ async function begin() {
   if (vraag.has('sfeer')) zetSfeer(vraag.get('sfeer'));
   const introKnop = document.getElementById('intro-knop');
   if (introKnop) introKnop.addEventListener('click', startIntro);
+  if (volgendeKnop) volgendeKnop.addEventListener('click', volgendeScene);
   if (overslaanKnop) overslaanKnop.addEventListener('click', slaIntroOver);
   stuur.addEventListener('start', () => { reis = null; stopRondleiding(); });
 
-  // Sneltoetsen: 1-3 kiezen het vervolg in de finale, I herstart het stripverhaal, Esc slaat over.
+  // Sneltoetsen: 1-3 kiezen het vervolg in Scène 4, pijltje-rechts/spatie volgende scène, I herstart verhaal, Esc overslaan.
   const standLijst = ['hoekpand', 'kruising', 'wijzer', 'erf', 'straat', 'plein', 'dorp'];
   window.addEventListener('keydown', (ev) => {
     if (ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName)) return;
     if (ev.key === 'Escape' && intro) { slaIntroOver(); return; }
-    if (intro && intro.fase === 'finale' && ev.key >= '1' && ev.key <= '3') {
+    if (intro && (ev.key === 'ArrowRight' || ev.code === 'Space') && intro.fase !== 'hal') {
+      ev.preventDefault(); volgendeScene(); return;
+    }
+    if (intro && intro.fase === 'hal' && ev.key >= '1' && ev.key <= '3') {
       const fn = actieveKeuzeActies[Number(ev.key) - 1];
       if (fn) { ev.preventDefault(); fn(); return; }
     }
@@ -2848,7 +2603,7 @@ async function begin() {
     else if (ev.key.toLowerCase() === 'i') startIntro();
   });
 
-  // Speel het geanimeerde Belgische stripverhaal direct af bij openen (tenzij een vaste stand of ?afdruk is gevraagd).
+  // Speel het rustige film-noir verhaal direct af bij openen (tenzij een vaste stand of ?afdruk is gevraagd).
   if (!isAfdruk && !vraag.has('stand') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     startIntro();
   }
@@ -2875,30 +2630,11 @@ async function begin() {
     if (vogels) vogels.update(0);
     renderNu();
   };
-  window.toonStripFase = (fase, elapsedMs = 2200) => {
+  window.toonScene = (fase, elapsedMs = 2000) => {
     stopIntro(false);
     window._toonUIInAfdruk = true;
-    const nu = performance.now();
-    // Bouw eerdere hokjes op dezelfde bladzijde realistisch op (inclusief bevroren live 3D-snapshots!)
-    if (fase === 'p1_porsche') {
-      intro = { fase: 'p1_kruising', t0: nu - 3600 };
-      werkInteractiefVerhaalBij(nu);
-      bevriesLiveHokje('b');
-      zetLiveStripHokje(null);
-    } else if (fase === 'p2_boom' || fase === 'p2_deur') {
-      intro = { fase: 'p2_grond', t0: nu - 2950 };
-      werkInteractiefVerhaalBij(nu);
-      bevriesLiveHokje('a');
-      zetLiveStripHokje(null);
-      if (fase === 'p2_deur') {
-        intro = { fase: 'p2_boom', t0: nu - 3200 };
-        werkInteractiefVerhaalBij(nu);
-        bevriesLiveHokje('b');
-        zetLiveStripHokje(null);
-      }
-    }
-    intro = { fase, t0: nu - elapsedMs };
-    werkInteractiefVerhaalBij(nu);
+    intro = { fase, t0: performance.now() - elapsedMs };
+    werkInteractiefVerhaalBij(performance.now());
     renderNu();
   };
 
