@@ -17,8 +17,6 @@ import { bouwIntercom, bouwBelHandCel, bouwBoekhandelBorden, bouwErfDetails, bou
 
 const vraag = new URLSearchParams(location.search);
 const getal = (naam, anders) => (vraag.has(naam) ? Number(vraag.get(naam)) : anders);
-// ?letter=naam: een ander lettertype voor de zinnen van het scrollverhaal (stijl.css).
-if (vraag.has('letter')) document.documentElement.dataset.letter = vraag.get('letter');
 const doek = document.getElementById('doek');
 const melding = document.getElementById('melding');
 

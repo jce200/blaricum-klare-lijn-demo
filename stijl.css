@@ -1,5 +1,8 @@
 /* Eén dag in Blaricum — rustige, scroll-gestuurde Klare Lijn-presentatie zonder poppetjes. */
 @font-face { font-family: "Futura PT"; font-weight: 300; src: url("letters/futura-pt-300.woff2") format("woff2"); font-display: swap; }
+/* De zinnen van het scrollverhaal: Fraunces (SIL Open Font License), door de eigenaar gekozen uit zes proeven
+   omdat Futura er "te saai" voor was: een zachte schreefletter die bij de getekende plaat past. */
+@font-face { font-family: "Fraunces"; font-weight: 400; src: url("letters/fraunces-400.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "Futura PT"; font-weight: 400; src: url("letters/futura-pt-400.woff2") format("woff2"); font-display: swap; }
 
 :root {
@@ -242,10 +245,11 @@ body[data-modus="vrij"] .dag-spoor { display: none; }
 .zin h1,
 .zin h2 {
   margin: 0;
-  font-weight: 300;
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 400;
   font-size: 1em;
-  line-height: 1.04;
-  letter-spacing: -0.015em;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
   text-wrap: balance;
   text-shadow: 0 1px 14px rgba(6, 18, 24, 0.55);
 }
@@ -320,17 +324,3 @@ body[data-modus="vrij"] .dag-spoor { display: none; }
   html { scroll-behavior: auto; }
   .klok button, .balk-acties button, .knop-primair, .knop-lijn { transition: none; }
 }
-
-/* PROEF lettertypes voor de zinnen (?letter=...). */
-@font-face { font-family: "P Fraunces"; font-weight: 400; src: url("letters/proef/fraunces-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "P Fraunces"; font-weight: 300; font-style: italic; src: url("letters/proef/fraunces-latin-300-italic.woff2") format("woff2"); }
-@font-face { font-family: "P Instrument"; font-weight: 400; src: url("letters/proef/instrument-serif-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "P Instrument"; font-weight: 400; font-style: italic; src: url("letters/proef/instrument-serif-latin-400-italic.woff2") format("woff2"); }
-@font-face { font-family: "P Gloock"; font-weight: 400; src: url("letters/proef/gloock-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "P Limelight"; font-weight: 400; src: url("letters/proef/limelight-latin-400-normal.woff2") format("woff2"); }
-html[data-letter="fraunces"] .zin :is(h1, h2) { font-family: "P Fraunces", serif; font-weight: 400; letter-spacing: -0.02em; }
-html[data-letter="fraunces-cursief"] .zin :is(h1, h2) { font-family: "P Fraunces", serif; font-weight: 300; font-style: italic; letter-spacing: -0.015em; }
-html[data-letter="instrument"] .zin :is(h1, h2) { font-family: "P Instrument", serif; font-weight: 400; letter-spacing: -0.01em; font-size: 1.12em; }
-html[data-letter="instrument-cursief"] .zin :is(h1, h2) { font-family: "P Instrument", serif; font-style: italic; font-weight: 400; font-size: 1.12em; }
-html[data-letter="gloock"] .zin :is(h1, h2) { font-family: "P Gloock", serif; font-weight: 400; letter-spacing: -0.01em; }
-html[data-letter="limelight"] .zin :is(h1, h2) { font-family: "P Limelight", serif; font-weight: 400; font-size: 0.86em; }
