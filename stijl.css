@@ -204,7 +204,10 @@ body[data-modus="vrij"] #doek:active { cursor: grabbing; }
 }
 
 /* ============================================================================
-   SCROLL-SPOOR: 4 RUSTIGE HOOFDSTUKKEN (09:00 -> 16:00 -> 20:30 -> 22:00)
+   HET SCROLLVERHAAL: vier zinnen, groot en midden in het beeld, zonder kader.
+   Een zin blijft midden in het venster staan terwijl zijn deel voorbij scrolt (sticky) en komt op en verdwijnt
+   via app.js. Achter de letters ligt geen vak maar een inktwas die naar de randen uitvloeit, zodat de zin op een
+   lichte ochtend en op een donkere nacht leesbaar is en toch bij de plaat hoort.
    ============================================================================ */
 .dag-spoor {
   position: relative;
@@ -215,95 +218,78 @@ body[data-modus="vrij"] #doek:active { cursor: grabbing; }
 body[data-modus="vrij"] .dag-spoor { display: none; }
 
 .hoofdstuk {
-  min-height: 100svh;
-  display: flex;
-  align-items: flex-end;
-  padding: 0 38px 38px;
+  min-height: 165svh;
+  padding: 0 24px;
 }
-.hoofdstuk[data-stap="0"] {
-  min-height: calc(100svh - var(--balk-h));
-}
+.hoofdstuk[data-stap="0"] { min-height: 120svh; }
+.hoofdstuk[data-stap="3"] { min-height: 100svh; }
 
-.kaart {
-  pointer-events: auto;
-  width: min(398px, calc(100vw - 76px));
-  padding: 18px 22px 19px;
-  border: 2.5px solid #0b0e12;
-  box-shadow: 5px 5px 0 rgba(11, 14, 18, 0.88);
+.zin {
+  position: sticky;
+  top: calc(var(--balk-h) + (100svh - var(--balk-h)) * 0.5);
+  transform: translateY(-50%);
+  width: fit-content;
+  max-width: min(17.5em, calc(100vw - 48px));
+  margin: 0 auto;
+  padding: 0.9em 1.5em 1.1em;
+  text-align: center;
+  color: #f4f0d8;
+  font-size: clamp(34px, 6.1vw, 92px);
+  background: radial-gradient(ellipse closest-side, rgba(8, 24, 32, 0.80), rgba(8, 24, 32, 0.62) 55%, rgba(8, 24, 32, 0) 100%);
+  will-change: opacity;
 }
-
-/* Dagkaarten (09:00 & 16:00): helder warm papier met strakke zwarte inkt */
-.kaart-dag {
-  background: rgba(246, 241, 229, 0.94);
-  color: #14110f;
-}
-.kaart-dag .tijd-label { color: #7a571c; }
-.kaart-dag p { color: #2f2b26; }
-
-/* Avondkaarten (20:30 & 22:00): diep middernacht-inkt met warm goud accent */
-.kaart-avond {
-  background: rgba(11, 19, 29, 0.92);
-  color: #f6f1e4;
-}
-.kaart-avond .tijd-label { color: #f0d06e; }
-.kaart-avond p { color: rgba(246, 241, 228, 0.86); }
-
-.tijd-label {
-  display: block;
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  margin-bottom: 6px;
-}
-.kaart h1,
-.kaart h2 {
-  margin: 0 0 8px;
-  font-weight: 300;
-  font-size: clamp(21px, 2.05vw, 27px);
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-}
-.kaart p {
+.hoofdstuk[data-stap="0"] .zin { top: calc(var(--balk-h) + (100svh - var(--balk-h)) * 0.5); }
+.zin h1,
+.zin h2 {
   margin: 0;
-  font-size: 14.5px;
-  line-height: 1.48;
+  font-weight: 300;
+  font-size: 1em;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  text-shadow: 0 1px 14px rgba(6, 18, 24, 0.55);
 }
-
-.kaart-voet {
-  margin-top: 13px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(20, 17, 15, 0.16);
+.zin-label {
+  display: block;
+  margin-bottom: 1.1em;
+  font-size: clamp(11px, 0.16em, 15px);
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #f3a83c;
 }
 .scroll-hint {
+  pointer-events: auto;
   appearance: none;
-  font: 400 13px/1 var(--letter);
-  letter-spacing: 0.04em;
-  color: #14110f;
+  display: block;
+  margin: 0.55em auto 0;
+  font: 300 clamp(20px, 0.34em, 30px)/1 var(--letter);
+  color: #f4f0d8;
   background: transparent;
   border: none;
-  padding: 0;
+  padding: 6px 14px;
   cursor: pointer;
+  opacity: 0.8;
 }
-.scroll-hint:hover { text-decoration: underline; }
+.scroll-hint:hover { opacity: 1; }
+.scroll-hint:focus-visible { outline: 2px solid #f4f0d8; outline-offset: 2px; }
 
-.kaart-slot {
-  width: min(445px, calc(100vw - 76px));
-}
 .slot-acties {
+  pointer-events: auto;
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 14px;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 30px;
 }
 .knop-primair,
 .knop-lijn {
   display: inline-flex;
   align-items: center;
-  font: 400 13px/1 var(--letter);
+  font: 400 15px/1 var(--letter);
   letter-spacing: 0.03em;
   text-decoration: none;
-  padding: 8px 13px 9px;
+  padding: 11px 17px 12px;
   cursor: pointer;
   transition: background-color 120ms, color 120ms, transform 120ms;
 }
@@ -327,11 +313,24 @@ body[data-modus="vrij"] .dag-spoor { display: none; }
   .balk-acties button { padding: 4px 8px; font-size: 12px; }
   .podium { left: 8px; right: 8px; bottom: 8px; }
   .kader { border-width: 2px; }
-  .hoofdstuk { padding: 0 22px 28px; }
-  .kaart, .kaart-slot { width: 100%; padding: 16px 18px 18px; }
-  .kaart p { font-size: 14.5px; }
+  .hoofdstuk { padding: 0 12px; }
+  .zin { padding: 0.8em 0.7em 1em; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .klok button, .balk-acties button, .knop-primair, .knop-lijn { transition: none; }
 }
+
+/* PROEF lettertypes voor de zinnen (?letter=...). */
+@font-face { font-family: "P Fraunces"; font-weight: 400; src: url("letters/proef/fraunces-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "P Fraunces"; font-weight: 300; font-style: italic; src: url("letters/proef/fraunces-latin-300-italic.woff2") format("woff2"); }
+@font-face { font-family: "P Instrument"; font-weight: 400; src: url("letters/proef/instrument-serif-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "P Instrument"; font-weight: 400; font-style: italic; src: url("letters/proef/instrument-serif-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "P Gloock"; font-weight: 400; src: url("letters/proef/gloock-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "P Limelight"; font-weight: 400; src: url("letters/proef/limelight-latin-400-normal.woff2") format("woff2"); }
+html[data-letter="fraunces"] .zin :is(h1, h2) { font-family: "P Fraunces", serif; font-weight: 400; letter-spacing: -0.02em; }
+html[data-letter="fraunces-cursief"] .zin :is(h1, h2) { font-family: "P Fraunces", serif; font-weight: 300; font-style: italic; letter-spacing: -0.015em; }
+html[data-letter="instrument"] .zin :is(h1, h2) { font-family: "P Instrument", serif; font-weight: 400; letter-spacing: -0.01em; font-size: 1.12em; }
+html[data-letter="instrument-cursief"] .zin :is(h1, h2) { font-family: "P Instrument", serif; font-style: italic; font-weight: 400; font-size: 1.12em; }
+html[data-letter="gloock"] .zin :is(h1, h2) { font-family: "P Gloock", serif; font-weight: 400; letter-spacing: -0.01em; }
+html[data-letter="limelight"] .zin :is(h1, h2) { font-family: "P Limelight", serif; font-weight: 400; font-size: 0.86em; }

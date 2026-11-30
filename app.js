@@ -17,6 +17,8 @@ import { bouwIntercom, bouwBelHandCel, bouwBoekhandelBorden, bouwErfDetails, bou
 
 const vraag = new URLSearchParams(location.search);
 const getal = (naam, anders) => (vraag.has(naam) ? Number(vraag.get(naam)) : anders);
+// ?letter=naam: een ander lettertype voor de zinnen van het scrollverhaal (stijl.css).
+if (vraag.has('letter')) document.documentElement.dataset.letter = vraag.get('letter');
 const doek = document.getElementById('doek');
 const melding = document.getElementById('melding');
 
@@ -2169,7 +2171,65 @@ const DAG_STAPPEN = [
   },
 ];
 
-// Boogpunten tussen 16:00 en 20:30 (buitenlangs het hoekpand via de kruising)
+// ---- Het camerapad van het scrollverhaal: één doorlopende lijn van het overzicht boven de kruising, over het
+// midden van de Meentweg tot voor de oprit van Monastic. De oude vlucht ging in rechte stukken en een boog van
+// standpunt naar standpunt en vloog tussen 16:00 en 20:30 dwars door de panden ten zuiden van de Meentweg
+// (twaalf van de 123 gemeten punten lagen binnen een pand van 4 tot 8 m hoog). Dit pad is punt voor punt tegen
+// de hoogtekaart van het model gelegd (201 punten: nergens een hindernis binnen 0,9 m die hoger is dan de camera
+// min 0,4 m, en de eerste zeven meter van de kijklijn vrij).
+const PAD_OOG = new THREE.CatmullRomCurve3([
+  [-26.0, 7.6, 40.5], [-15.0, 5.2, 35.0], [-4.5, 3.4, 30.0], [4.5, 2.7, 24.0], [12.0, 2.5, 17.0],
+  [18.2, 2.6, 10.6], [22.5, 3.1, 6.0],
+].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
+const PAD_DOEL = new THREE.CatmullRomCurve3([
+  [-5.5, 2.5, 16.0], [-2.0, 2.6, 17.0], [6.0, 2.4, 18.0], [13.0, 2.3, 13.5], [17.0, 2.3, 7.5],
+  [12.0, 2.2, 1.0], [9.4, 2.2, -2.15],
+].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
+// Het eindbeeld staat op de Meentweg en kijkt over de haag naar de voordeur: de Porsche staat dan half achter de
+// haag op het erf, rechts van het midden, en de lantaarn bij de oprit valt buiten beeld. (Het eerdere eindbeeld
+// stond op de oprit zelf, met de auto groot op de voorgrond.)
+// Waar de Porsche is op zijn route (0..1) bij welke scrollstand: hij rijdt het dorp door terwijl de camera nog
+// boven de kruising hangt en staat al op het erf als de camera de Meentweg in komt. Een auto die bij het dorp
+// hoort, niet de hoofdpersoon.
+const PORSCHE_SLEUTELS = [[0, 0.16], [0.30, 0.66], [0.52, 1.0], [1, 1.0]];
+const KOPLICHT_SLEUTELS = [[0, 0], [0.34, 0], [0.42, 0.9], [0.50, 0.9], [0.58, 0], [1, 0]];
+function sleutel(rij, u) {
+  for (let i = 1; i < rij.length; i++) {
+    if (u <= rij[i][0]) return rij[i - 1][1] + (rij[i][1] - rij[i - 1][1]) * ((u - rij[i - 1][0]) / (rij[i][0] - rij[i - 1][0]));
+  }
+  return rij[rij.length - 1][1];
+}
+
+// ---- De camera komt nooit in een pand of een haag. `model/hoogte.bin` is een kaart van het dorp van boven: per
+// halve meter de hoogte van wat er staat (panden, muren, overkappingen, hagen; decimeters, uit de vlakken van het
+// model). Staat de camera lager dan wat er binnen een kleine straal staat, dan schuift hij langs zijn kijklijn
+// naar het doel tot hij vrij is; lukt dat niet, dan gaat hij eroverheen.
+const HK = { x0: -80, z0: -40, stap: 0.5, b: 280, h: 240, data: null };
+function hindernis(x, z, straal = 0.6) {
+  if (!HK.data) return 0;
+  let m = 0;
+  for (let dz = -straal; dz <= straal + 1e-6; dz += HK.stap) {
+    for (let dx = -straal; dx <= straal + 1e-6; dx += HK.stap) {
+      const ix = Math.floor((x + dx - HK.x0) / HK.stap), iz = Math.floor((z + dz - HK.z0) / HK.stap);
+      if (ix >= 0 && ix < HK.b && iz >= 0 && iz < HK.h) m = Math.max(m, HK.data[iz * HK.b + ix]);
+    }
+  }
+  return m / 10;
+}
+const botsTmp = new THREE.Vector3();
+function houdCameraVrij(oog, doel) {
+  const marge = 0.35;
+  if (oog.y > hindernis(oog.x, oog.z) + marge) return false;
+  const afstand = oog.distanceTo(doel);
+  for (let s = 0.5; s < afstand - 1.0; s += 0.5) {
+    botsTmp.lerpVectors(oog, doel, s / afstand);
+    if (botsTmp.y > hindernis(botsTmp.x, botsTmp.z) + marge) { oog.copy(botsTmp); return true; }
+  }
+  oog.y = hindernis(oog.x, oog.z) + marge + 0.1;
+  return true;
+}
+
+// Boogpunten tussen 16:00 en 20:30 (buitenlangs het hoekpand via de kruising) — niet meer gebruikt door het pad hierboven
 const BOOG_12_OOG = new THREE.Vector3(18.5, 4.4, 24.5);
 const BOOG_12_DOEL = new THREE.Vector3(4.0, 3.2, 8.5);
 
@@ -2202,6 +2262,8 @@ function quadBezier(p0, p1, p2, t, uit) {
 }
 
 function berekenScrollU() {
+  // ?u=0.45 zet het verhaal vast op één punt (voor afdrukken van een tussenstand).
+  if (vraag.has('u')) return Math.max(0, Math.min(1, getal('u', 0)));
   const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
   return Math.max(0, Math.min(1, window.scrollY / maxScroll));
 }
@@ -2258,13 +2320,10 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
   if (stripSfeer) for (const w of wolken) w.visible = false;
 
   // 4. Camera-standpunt (met schone buitenboog tussen 16:00 en 20:30) + subtiele muis-parallax
-  if (seg === 1) {
-    quadBezier(stapA.oog, BOOG_12_OOG, stapB.oog, e, tmpOog);
-    quadBezier(stapA.doel, BOOG_12_DOEL, stapB.doel, e, tmpDoel);
-  } else {
-    tmpOog.lerpVectors(stapA.oog, stapB.oog, e);
-    tmpDoel.lerpVectors(stapA.doel, stapB.doel, e);
-  }
+  // Eén doorlopend pad (PAD_OOG, PAD_DOEL), met een zachte aanloop en uitloop over het geheel.
+  const uPad = u * u * (3 - 2 * u);
+  PAD_OOG.getPoint(uPad, tmpOog);
+  PAD_DOEL.getPoint(uPad, tmpDoel);
 
   tmpVooruit.subVectors(tmpDoel, tmpOog).normalize();
   tmpRechts.crossVectors(tmpVooruit, tmpUp).normalize();
@@ -2274,14 +2333,15 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
   stuur.target.copy(tmpDoel)
     .addScaledVector(tmpRechts, parX * 0.14)
     .addScaledVector(tmpUp, -parY * 0.06);
-  camera.fov = hoekVoorScherm(stapA.hoek + (stapB.hoek - stapA.hoek) * e);
+  houdCameraVrij(camera.position, stuur.target);      // vangnet: ook met de muis opzij niet in een gevel
+  camera.fov = hoekVoorScherm(36 + 3 * uPad);
   camera.updateProjectionMatrix();
 
   // 5. De Porsche 911 als rustige bijrol in het dorp
   if (porsche) {
     porsche.group.visible = true;
-    const pT = stapA.pT + (stapB.pT - stapA.pT) * e;
-    const kop = stapA.kopLicht + (stapB.kopLicht - stapA.kopLicht) * e;
+    const pT = sleutel(PORSCHE_SLEUTELS, u);
+    const kop = sleutel(KOPLICHT_SLEUTELS, u);
     porsche.zetIntroStand(pT);
     porsche.uitlaatGroep.visible = false;
     porsche.zetMotorLicht(kop);
@@ -2298,6 +2358,17 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
     laatsteSlagZon.copy(LICHT.uZon.value);
     laatsteSlagDoel.copy(stuur.target);
     laatsteSlagTijd = nu;
+  }
+
+  // 7a. De zinnen: elke zin staat het sterkst als zijn deel midden in het venster staat en vervaagt daarbuiten.
+  const vh = window.innerHeight;
+  for (const sec of secties) {
+    const zin = sec.firstElementChild;
+    if (!zin) continue;
+    const r = zin.getBoundingClientRect();
+    const uit = Math.abs((r.top + r.height / 2) - vh * 0.5) / (vh * 0.5);
+    const zicht = Math.max(0, Math.min(1, (0.78 - uit) / 0.34));
+    if (zin._zicht !== zicht) { zin._zicht = zicht; zin.style.opacity = zicht.toFixed(3); zin.style.visibility = zicht > 0.01 ? 'visible' : 'hidden'; }
   }
 
   // 7. Actieve tijd in de bovenbalk bijwerken
@@ -2389,6 +2460,8 @@ async function begin() {
     laad('romp-normaal.bin', Int8Array), laad('romp-slot.bin', Uint8Array), laad('lijn-pos.bin', Float32Array),
     laad('lijn-n.bin', Int8Array), laad('lijn-eig.bin', Float32Array),
   ]);
+  // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
+  try { HK.data = await laad('hoogte.bin', Uint8Array); } catch (fout) { console.warn('Geen hoogtekaart: de camera wordt niet tegengehouden.'); }
 
   // Splits de Porsche 930 Turbo (koets + 4 rechtgezette wielen van uitsluitend autowiel/metaal) los van het dorp.
   const gesplitst = splitsPorsche(rPosRaw, rNorRaw, rVakRaw, lPosRaw, lNRaw, lEigRaw, id.wit, id.lamp, id.autowiel, id.metaal);
@@ -2698,6 +2771,7 @@ async function begin() {
     }
 
     stuur.update();
+    if (modus === 'vrij' && houdCameraVrij(camera.position, stuur.target)) camera.lookAt(stuur.target);
     if (SLAG && modus === 'vrij' && !reis && beelden % 20 === 0) {
       const wil = Math.min(280, Math.max(55, camera.position.distanceTo(stuur.target) * 1.25));
       if (Math.abs(wil - slagVeld) > 0.3 * slagVeld || slagMidden.distanceTo(new THREE.Vector3(stuur.target.x, 0, stuur.target.z)) > 0.35 * slagVeld) slagKaart();

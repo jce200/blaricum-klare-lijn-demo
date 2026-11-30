@@ -78,7 +78,8 @@ const STRIPGROEN = /^(blad_|haag|bos|border|gazon|berm|ondergrond|bloem)/;
 const STRIPGROND = /^(straat|stoep|erf|parkeervak|grind|tuinpad)/;
 // Overdag brandt er geen licht: dan zijn een oranje pannendak en de lak van de Porsche de derde inkt (vanaf de
 // standpunten van het scrollverhaal komt geen oranje dak in beeld, de Porsche wel).
-const STRIPORANJE = /^(dak_oranje|dak_terracotta|porsche|autolak)/;
+// (De lak van de Porsche was hier ook oranje; de eigenaar wil de auto niet in de hoofdrol.)
+const STRIPORANJE = /^(dak_oranje|dak_terracotta)/;
 
 // De stemming `naam` in de sfeer Strip: hetzelfde tijdstip (zon, lampen, maan), een effen lucht, donkerblauwgroene inkt.
 export function stripStemming(naam) {
