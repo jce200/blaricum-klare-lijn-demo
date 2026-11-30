@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monastic · Blaricum Film Noir Art Deco 3D</title>
+  <link rel="icon" href="../favicon.svg">
+  <link rel="stylesheet" href="stijl.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/jsm/" } }
+  </script>
+</head>
+<body>
+  <header class="balk">
+    <div class="merk-blok">
+      <img class="merk" src="../woordmerk.svg" alt="Monastic">
+      <span class="sub">ART DECO NOIR · 3D</span>
+    </div>
+    <nav class="standen" aria-label="Standpunten">
+      <button type="button" data-stand="erf" aria-pressed="true">01 · Het erf</button>
+      <button type="button" data-stand="kruising" aria-pressed="false">02 · De kruising</button>
+      <button type="button" data-stand="entree" aria-pressed="false">03 · De entree</button>
+      <button type="button" data-stand="straat" aria-pressed="false">04 · De straat</button>
+    </nav>
+    <div class="opties">
+      <button type="button" id="korrel-knop" aria-pressed="true">Korrel</button>
+    </div>
+  </header>
+
+  <main class="kader" data-korrel="aan">
+    <canvas id="doek"></canvas>
+    <div class="deco-korrel" aria-hidden="true"></div>
+    <div class="deco-vignet" aria-hidden="true"></div>
+    <div class="deco-lijst" aria-hidden="true"></div>
+    <aside class="plakette" id="plakette" aria-live="polite">
+      <strong id="plakette-titel">01 · HET ERF</strong>
+      <span id="plakette-sub">Meentweg, Blaricum · vrij rondkijken in 3D</span>
+    </aside>
+    <p class="melding" id="melding">Blaricum wordt verlicht in Art Deco Noir…</p>
+  </main>
+
+  <p class="voet">Sleep om te draaien, scrol om in te zoomen, rechtsklik om te schuiven · toetsen 1–4 voor de 4 Film Noir standpunten.</p>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

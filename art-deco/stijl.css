@@ -1,0 +1,193 @@
+/* Film Noir Art Deco 3D — obsidaan, petrol-nacht, warm messing-goud en strakke Art Deco-lijnen */
+@font-face { font-family: "Futura PT"; font-weight: 300; src: url("../letters/futura-pt-300.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Futura PT"; font-weight: 400; src: url("../letters/futura-pt-400.woff2") format("woff2"); font-display: swap; }
+
+:root {
+  --obsidaan: #060b10;
+  --paneel: #0a131b;
+  --goud: #d6b267;
+  --goud-helder: #f4dca0;
+  --goud-zacht: rgba(214, 178, 103, 0.34);
+  --tekst: #e9e3d2;
+  --zacht: #8da0a8;
+  --letter: "Futura PT", "Jost", "Century Gothic", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow-x: clip; }
+body {
+  background: var(--obsidaan);
+  color: var(--tekst);
+  font: 400 15px/1.4 var(--letter);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100svh;
+}
+
+.balk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 12px 22px 10px;
+  border-bottom: 1px solid rgba(214, 178, 103, 0.22);
+  background: linear-gradient(180deg, #09121a 0%, #060b10 100%);
+}
+.merk-blok {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+.merk {
+  height: 14px;
+  width: auto;
+  opacity: 0.94;
+}
+.sub {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  color: var(--goud);
+  text-transform: uppercase;
+}
+
+.standen, .opties {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.balk button {
+  appearance: none;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--zacht);
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 5px 12px 6px;
+  cursor: pointer;
+  transition: color 140ms, border-color 140ms, background-color 140ms;
+}
+.balk button:hover {
+  color: var(--goud-helder);
+  border-color: var(--goud-zacht);
+}
+.balk button:focus-visible {
+  outline: 1.5px solid var(--goud);
+  outline-offset: 2px;
+}
+.balk button[aria-pressed="true"] {
+  color: #060b10;
+  background: var(--goud);
+  border-color: var(--goud);
+}
+
+.kader {
+  position: relative;
+  margin: 12px 22px 0;
+  border: 1.5px solid var(--goud-zacht);
+  min-height: 0;
+  overflow: hidden;
+  background: #050b11;
+}
+#doek {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  filter: contrast(1.14) saturate(0.94);
+}
+#doek:active { cursor: grabbing; }
+
+/* Subtiele Art Deco lithografie-korrel en film-noir vignet direct op het canvas (geen z-index -> geen blend-isolatie!) */
+.deco-korrel,
+.deco-vignet,
+.deco-lijst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.kader[data-korrel="aan"] .deco-korrel {
+  mix-blend-mode: soft-light;
+  opacity: 0.56;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.90' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.6' intercept='-0.30'/%3E%3CfeFuncG type='linear' slope='1.6' intercept='-0.30'/%3E%3CfeFuncB type='linear' slope='1.6' intercept='-0.30'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+.kader[data-korrel="uit"] .deco-korrel { display: none; }
+
+.deco-vignet {
+  background: radial-gradient(ellipse at 50% 48%, transparent 38%, rgba(2, 6, 10, 0.72) 100%);
+}
+/* Fijne dubbele Art Deco messing kaderlijn binnen het beeld */
+.deco-lijst {
+  box-shadow:
+    inset 0 0 0 1px rgba(214, 178, 103, 0.16),
+    inset 0 0 0 10px transparent,
+    inset 0 0 0 11px rgba(214, 178, 103, 0.22);
+}
+
+.plakette {
+  position: absolute;
+  left: 22px;
+  bottom: 20px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 15px 10px;
+  background: rgba(6, 11, 16, 0.88);
+  border: 1px solid var(--goud-zacht);
+  border-left: 3px solid var(--goud);
+  pointer-events: none;
+}
+.plakette strong {
+  font-weight: 400;
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  color: var(--goud-helder);
+  text-transform: uppercase;
+}
+.plakette span {
+  font-weight: 300;
+  font-size: 12.5px;
+  color: var(--zacht);
+}
+
+.melding {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  margin: 0;
+  padding: 12px 22px;
+  background: rgba(6, 11, 16, 0.94);
+  border: 1px solid var(--goud);
+  color: var(--goud-helder);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 12.5px;
+}
+.melding[hidden] { display: none; }
+
+.voet {
+  margin: 0;
+  padding: 9px 22px 13px;
+  color: var(--zacht);
+  font-size: 13px;
+  letter-spacing: 0.03em;
+}
+
+@media (max-width: 780px) {
+  .balk { padding: 8px 12px; gap: 8px; }
+  .sub { display: none; }
+  .standen { flex-wrap: nowrap; overflow-x: auto; }
+  .balk button { padding: 4px 8px; font-size: 11.5px; white-space: nowrap; }
+  .kader { margin: 8px 8px 0; }
+  .plakette { left: 12px; bottom: 12px; padding: 6px 10px; }
+  .plakette span { display: none; }
+  .voet { display: none; }
+}
