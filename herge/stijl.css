@@ -1,0 +1,179 @@
+/* Zuiver Casterman-albumblad: kraakhelder papier, één strakke dunne inktlijn, nul vignet en nul stippenraster. */
+@font-face { font-family: "Futura PT"; font-weight: 300; src: url("../letters/futura-pt-300.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Futura PT"; font-weight: 400; src: url("../letters/futura-pt-400.woff2") format("woff2"); font-display: swap; }
+
+:root {
+  --papier: #fbf8f1;
+  --inkt: #1f1a17;
+  --zacht: #6e675e;
+  --geel: #fbf1c0;
+  --letter: "Futura PT", "Jost", "Century Gothic", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--papier);
+  color: var(--inkt);
+  font: 400 15px/1.4 var(--letter);
+  overflow: hidden;
+}
+
+.blad {
+  height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 12px 22px 14px;
+  gap: 10px;
+}
+
+/* Dunne, rustige kopbalk */
+.kop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  flex-wrap: wrap;
+}
+.merk-link { display: flex; align-items: center; flex-shrink: 0; }
+.merk { height: 14px; width: auto; filter: invert(1); display: block; }
+
+.platen {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.platen button {
+  appearance: none;
+  font: 400 13px/1 var(--letter);
+  letter-spacing: 0.04em;
+  color: var(--zacht);
+  background: transparent;
+  border: 1.5px solid transparent;
+  padding: 6px 10px 7px;
+  cursor: pointer;
+  transition: color 120ms, background-color 120ms, border-color 120ms;
+}
+.platen button:hover {
+  color: var(--inkt);
+  border-color: rgba(31, 26, 23, 0.28);
+}
+.platen button[aria-pressed="true"] {
+  background: var(--inkt);
+  color: var(--papier);
+  border-color: var(--inkt);
+}
+
+.regels { display: flex; align-items: center; gap: 8px; }
+.licht-keuze {
+  display: flex;
+  border: 1.5px solid var(--inkt);
+  padding: 2px;
+  gap: 2px;
+  background: var(--papier);
+}
+.licht-keuze button {
+  appearance: none;
+  font: 400 13px/1 var(--letter);
+  letter-spacing: 0.03em;
+  color: var(--inkt);
+  background: transparent;
+  border: none;
+  padding: 5px 10px 6px;
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms;
+}
+.licht-keuze button:hover { background: rgba(31, 26, 23, 0.08); }
+.licht-keuze button[aria-pressed="true"] {
+  background: var(--inkt);
+  color: var(--papier);
+}
+
+/* Het albumkader: één enkele vlijmscherpe 1.5px Oost-Indische inktlijn — geen vignet, geen ruis */
+.kader-wrap {
+  min-height: 0;
+  display: flex;
+}
+.album-kader {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1.75px solid var(--inkt);
+  background: #92c8e8;
+  overflow: hidden;
+}
+#doek {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#doek:active { cursor: grabbing; }
+
+/* Klassieke Kuifje-vertelbalk linksboven: compact, botergeel, dun inktkader, staat nooit op de architectuur */
+.vertelbalk {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  background: var(--geel);
+  color: var(--inkt);
+  border-right: 1.75px solid var(--inkt);
+  border-bottom: 1.75px solid var(--inkt);
+  padding: 7px 14px 8px;
+  font: 400 13.5px/1.3 var(--letter);
+  letter-spacing: 0.02em;
+  max-width: min(460px, calc(100% - 24px));
+  pointer-events: none;
+  transition: opacity 200ms;
+}
+.vertelbalk[hidden] { display: none; }
+
+.melding {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  z-index: 5;
+  margin: 0;
+  padding: 6px 12px 7px;
+  background: var(--papier);
+  border: 1.5px solid var(--inkt);
+  font-size: 13.5px;
+}
+.melding[hidden] { display: none; }
+
+/* Voetregel buiten het kader */
+.voet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: var(--zacht);
+}
+.voet-tekst { margin: 0; }
+.voet-tekst strong { font-weight: 400; color: var(--inkt); }
+.voet-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.voet-links a {
+  color: var(--inkt);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(31, 26, 23, 0.35);
+  padding-bottom: 1px;
+}
+.voet-links a:hover { border-bottom-color: var(--inkt); }
+
+@media (max-width: 780px) {
+  .blad { padding: 8px 10px 10px; gap: 8px; }
+  .platen button { padding: 5px 7px; font-size: 12px; }
+  .licht-keuze button { padding: 4px 8px; font-size: 12px; }
+  .vertelbalk { font-size: 12.5px; padding: 6px 10px; }
+  .voet { font-size: 12.5px; }
+}

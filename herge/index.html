@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monastic · Blaricum in Hergé Ligne Claire</title>
+  <link rel="icon" href="../favicon.svg">
+  <link rel="stylesheet" href="stijl.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/jsm/" } }
+  </script>
+</head>
+<body>
+  <div class="blad">
+    <header class="kop">
+      <a class="merk-link" href="https://monastic.nl" target="_blank" rel="noopener" aria-label="Monastic">
+        <img class="merk" src="../woordmerk.svg" alt="Monastic">
+      </a>
+
+      <nav class="platen" aria-label="Albumplaten">
+        <button type="button" data-plaat="kruising" aria-pressed="true">01 · De kruising</button>
+        <button type="button" data-plaat="plein" aria-pressed="false">02 · Het plein</button>
+        <button type="button" data-plaat="meentweg" aria-pressed="false">03 · De Meentweg</button>
+        <button type="button" data-plaat="erf" aria-pressed="false">04 · Het erf</button>
+      </nav>
+
+      <div class="regels">
+        <nav class="licht-keuze" aria-label="Tijdstip">
+          <button type="button" data-tijd="dag" aria-pressed="true">Overdag</button>
+          <button type="button" data-tijd="avond" aria-pressed="false">Avond</button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="kader-wrap">
+      <div class="album-kader" id="kader">
+        <canvas id="doek"></canvas>
+        <div class="vertelbalk" id="vertelbalk">
+          <span id="vertel-tekst">Blaricum — een heldere ochtend op de kruising.</span>
+        </div>
+        <p class="melding" id="melding">De plaat wordt geïnkt…</p>
+      </div>
+    </main>
+
+    <footer class="voet">
+      <p class="voet-tekst">
+        <strong>Monastic · Blaricum</strong> — websites voor een vaste prijs, AI en interactieve 3D. Sleep om vrij rond te kijken, scrol om te zoomen.
+      </p>
+      <div class="voet-links">
+        <a href="https://monastic.nl/websites/" target="_blank" rel="noopener">Websites &amp; prijzen ↗</a>
+        <a href="../versies/" id="versies-link">Alle 3D-versies</a>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
