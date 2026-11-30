@@ -48,6 +48,45 @@ export const STEMMINGEN = {
   },
 };
 
+// ---- Sfeer "Strip" (30 november): de dag als plaat in drie inkten, naar een voorbeeld van de eigenaar (een
+// steegje onder een volle maan). Alles is blauwgroen: wat in het licht staat bleek geelgroen, wat in de schaduw
+// staat petrol, en het enige andere is oranje (een raam, een lantaarn; overdag een oranje pannendak). De
+// helderheid van een vak komt uit zijn gewone kleur (een witte gevel blijft de lichtste), de tint uit de trap;
+// app.js (klStripKleur) brengt ook wat het tekenprogramma zelf kleurt naar dezelfde trap.
+//   licht, schaduw   [van, tot] op de trap: waar het donkerste en het lichtste vak uitkomt
+//   groen, gras      [licht, schaduw] op de trap: blad is een donkere vorm, gras iets lichter
+const TRAP = [[0, '#0d2731'], [0.3, '#1d4753'], [0.6, '#4f8480'], [1, '#dfe0aa']];
+const hexUit = (k) => '#' + k.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+function trap(t) {
+  t = Math.min(1, Math.max(0, t));
+  for (let i = 1; i < TRAP.length; i++) {
+    if (t <= TRAP[i][0]) {
+      const p = hex(TRAP[i - 1][1]), q = hex(TRAP[i][1]), f = (t - TRAP[i - 1][0]) / (TRAP[i][0] - TRAP[i - 1][0]);
+      return p.map((v, c) => v + (q[c] - v) * f);
+    }
+  }
+  return hex(TRAP[TRAP.length - 1][1]);
+}
+const STRIP = {
+  ochtend: { licht: [0.74, 1.0], schaduw: [0.44, 0.62], groen: [0.50, 0.34], gras: [0.66, 0.48], lucht: 0.86, verte: 0.20, basis: [0.07, 0.75] },
+  namiddag: { licht: [0.70, 0.98], schaduw: [0.34, 0.52], groen: [0.44, 0.28], gras: [0.62, 0.40], lucht: 0.95, verte: 0.26, basis: [0.07, 0.75] },
+  schemer: { licht: [0.50, 0.86], schaduw: [0.18, 0.40], groen: [0.30, 0.19], gras: [0.48, 0.27], lucht: 0.50, verte: 0.50, basis: [0.07, 0.45] },
+  nacht: { licht: [0.44, 0.94], schaduw: [0.14, 0.40], groen: [0.25, 0.17], gras: [0.44, 0.24], lucht: 0.41, verte: 0.62, basis: [0.07, 0.45] },
+};
+STRIP.dag = STRIP.ochtend;
+const STRIPGROEN = /^(blad_|haag|bos|border|gazon|berm|ondergrond|bloem)/;
+const STRIPGROND = /^(straat|stoep|erf|parkeervak|grind|tuinpad)/;
+const STRIPORANJE = /^(dak_oranje|dak_terracotta)/;
+
+// De stemming `naam` in de sfeer Strip: hetzelfde tijdstip (zon, lampen, maan), een effen lucht, donkerblauwgroene inkt.
+export function stripStemming(naam) {
+  const sm = STEMMINGEN[naam], s = STRIP[naam] || STRIP.nacht;
+  const lucht = hexUit(trap(s.lucht));
+  return { ...sm, strip: s, inkt: '#0a1d26', wolken: false, lamplicht: sm.lamplicht ? '#f3a83c' : undefined,
+    lucht: { ...sm.lucht, laag: lucht, midden: lucht, hoog: lucht },
+    nevel: { kleur: lucht, van: 120, tot: 520, max: s.verte } };
+}
+
 // Vakken die licht geven als het brandt, exact naar de warme goudgloed uit de Blaricum-nachtplaat.
 const BRANDT = { ruit_aan: '#dfd382', ruit_kantoor: '#c7bd78', lamp: '#fbee70', raamlicht: '#d8cb7a' };
 const OVERDAG = { ruit_aan: 'ruit_donker', ruit_kantoor: 'ruit_licht', lamp: 'kalkwit' };
@@ -68,6 +107,27 @@ export function paletRij(stijl, vakken, stemming) {
     }
     const k = stijl.vakken[OVERDAG[naam] || naam] ?? stijl.vakken.onbekend;
     const zon = hex(Array.isArray(k) ? k[0] : k);
+    if (stemming.strip) {
+      const s = stemming.strip;
+      if (STRIPGROEN.test(naam)) {
+        const paar = /^(gazon|berm|ondergrond)/.test(naam) ? s.gras : s.groen;
+        rij.set(trap(paar[0]), i * 6);
+        rij.set(trap(paar[1]), i * 6 + 3);
+        return;
+      }
+      // Overdag is het oranje van de plaat een pannendak; 's avonds is het alleen nog licht.
+      if (STRIPORANJE.test(naam) && !stemming.brandt) {
+        rij.set(hex('#e59a45'), i * 6);
+        rij.set(hex('#b9762f'), i * 6 + 3);
+        return;
+      }
+      const t = Math.pow(Math.min(1, Math.max(0, (0.3 * zon[0] + 0.59 * zon[1] + 0.11 * zon[2] - s.basis[0]) / (s.basis[1] - s.basis[0]))), 0.8);
+      // De grond iets minder bleek dan een gevel: anders is het halve beeld één licht vlak.
+      const grond = STRIPGROND.test(naam) ? 0.84 : 1;
+      rij.set(trap((s.licht[0] + (s.licht[1] - s.licht[0]) * t) * grond), i * 6);
+      rij.set(trap(s.schaduw[0] + (s.schaduw[1] - s.schaduw[0]) * t), i * 6 + 3);
+      return;
+    }
     const schaduw = Array.isArray(k) ? hex(k[1]) : zon.map((v, c) => v * MIDDAG[c]);
     rij.set(zon.map((v, c) => Math.min(1, v * stemming.licht[c])), i * 6);
     rij.set(schaduw.map((v, c) => Math.min(1, v * stemming.schaduw[c] / MIDDAG[c])), i * 6 + 3);
