@@ -3,61 +3,94 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Monastic · Blaricum in klare lijn</title>
+  <title>Monastic · Eén dag in Blaricum</title>
   <link rel="icon" href="favicon.svg">
   <link rel="stylesheet" href="stijl.css">
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/jsm/" } }
   </script>
 </head>
-<body>
+<body data-modus="scroll">
   <header class="balk">
-    <img class="merk" src="woordmerk.svg" alt="Monastic">
+    <a class="merk-link" href="#t-0900" aria-label="Monastic, terug naar 09:00">
+      <img class="merk" src="woordmerk.svg" alt="Monastic">
+    </a>
+    <nav class="klok" id="klok-nav" aria-label="Tijdstippen van de dag">
+      <button type="button" data-stap="0" aria-current="step">09:00</button>
+      <button type="button" data-stap="1">16:00</button>
+      <button type="button" data-stap="2">20:30</button>
+      <button type="button" data-stap="3">22:00</button>
+    </nav>
     <div class="balk-acties">
-      <button type="button" id="intro-knop" class="actie" aria-pressed="false">Verhaal</button>
-      <nav class="keuze" aria-label="Tijdstip">
+      <nav class="keuze" id="vrij-tijd-nav" aria-label="Tijdstip vrij rondkijken" hidden>
         <button type="button" data-tijd="dag" aria-pressed="false">Dag</button>
         <button type="button" data-tijd="nacht" aria-pressed="true">Nacht</button>
       </nav>
       <nav class="keuze" aria-label="Sfeer">
-        <button type="button" data-sfeer="noir" aria-pressed="true">Noir</button>
-        <button type="button" data-sfeer="album" aria-pressed="false">Album</button>
+        <button type="button" data-sfeer="album" aria-pressed="true">Album</button>
+        <button type="button" data-sfeer="noir" aria-pressed="false">Noir</button>
       </nav>
+      <button type="button" id="vrij-knop" class="actie" aria-pressed="false">Vrij 3D</button>
     </div>
   </header>
-  <main class="kader" data-sfeer="noir">
-    <canvas id="doek"></canvas>
-    <div class="sfeer-textuur" aria-hidden="true"></div>
-    <div class="sfeer-vignet" aria-hidden="true"></div>
-    <div class="scene-knip" id="scene-knip" aria-hidden="true"></div>
 
-    <!-- Rustig, goed leesbaar film-noir vertelkader op één vaste plek met eigen tempo-regeling -->
-    <section class="verhaal-balk" id="verhaal-balk" hidden aria-live="polite">
-      <div class="verhaal-kop">
-        <span class="verhaal-label" id="verhaal-label">01 / 04 · BLARICUM · 22:14</span>
-        <div class="verhaal-stappen" id="verhaal-stappen" aria-hidden="true">
-          <span class="stap-punt" data-stap="0"></span>
-          <span class="stap-punt" data-stap="1"></span>
-          <span class="stap-punt" data-stap="2"></span>
-          <span class="stap-punt" data-stap="3"></span>
+  <!-- Vaste 3D-scène achter het scrollverhaal (of volledig interactief in 'Vrij 3D') -->
+  <div class="podium">
+    <div class="kader" id="kader" data-sfeer="album">
+      <canvas id="doek"></canvas>
+      <div class="sfeer-textuur" aria-hidden="true"></div>
+      <div class="sfeer-vignet" aria-hidden="true"></div>
+      <aside class="cartouche" id="cartouche" aria-live="polite" hidden>
+        <strong id="cartouche-titel">Blaricum · Vrij 3D</strong>
+        <span id="cartouche-sub">Sleep om te draaien, scrol om in te zoomen</span>
+      </aside>
+      <p class="melding" id="melding">Blaricum wordt getekend…</p>
+    </div>
+  </div>
+
+  <!-- Rustig scroll-spoor: 4 hoofdstukken op volledig eigen tempo van de bezoeker -->
+  <main class="dag-spoor" id="dag-spoor">
+    <section class="hoofdstuk" id="t-0900" data-stap="0">
+      <article class="kaart kaart-dag">
+        <span class="tijd-label">09:00 · BLARICUM</span>
+        <h1>Webbureau. Midden tussen de rieten daken.</h1>
+        <p>Monastic bouwt websites voor een vaste prijs, slimme AI en interactieve 3D — rechtstreeks met de maker, zonder bureaugedoe.</p>
+        <div class="kaart-voet">
+          <button type="button" class="scroll-hint" data-naar-stap="1">Scrol door een dag in Blaricum ↓</button>
         </div>
-      </div>
-      <p class="verhaal-tekst" id="verhaal-tekst"></p>
-      <div class="verhaal-knoppen">
-        <button type="button" id="volgende-knop" class="verhaal-btn primair">Volgende →</button>
-        <button type="button" id="overslaan-knop" class="verhaal-btn">Overslaan</button>
-      </div>
+      </article>
     </section>
 
-    <div class="verhaal-keuze" id="verhaal-keuze" hidden role="group" aria-label="Vervolg"></div>
+    <section class="hoofdstuk" id="t-1600" data-stap="1">
+      <article class="kaart kaart-dag">
+        <span class="tijd-label">16:00 · HET DORP</span>
+        <h2>In Blaricum rijdt niemand in een standaard model.</h2>
+        <p>Waarom zou je website dat wel zijn? Hier wordt veel op het terras besproken — en daarna meteen opgezocht op Google.</p>
+      </article>
+    </section>
 
-    <aside class="cartouche" id="cartouche" aria-live="polite">
-      <strong id="cartouche-titel">Monastic · Blaricum</strong>
-      <span id="cartouche-sub">Meentweg &amp; Huizerweg</span>
-    </aside>
-    <p class="melding" id="melding">Het dorp wordt getekend.</p>
+    <section class="hoofdstuk" id="t-2030" data-stap="2">
+      <article class="kaart kaart-avond">
+        <span class="tijd-label">20:30 · DE MEENTWEG</span>
+        <h2>Traditie van buiten. Moderne techniek van binnen.</h2>
+        <p>Snelle sites zonder zware plug-ins, aangevuld met AI en automatisering die rustig doorwerken als de zaak dicht is.</p>
+      </article>
+    </section>
+
+    <section class="hoofdstuk" id="t-2200" data-stap="3">
+      <article class="kaart kaart-avond kaart-slot">
+        <span class="tijd-label">22:00 · MONASTIC</span>
+        <h2>Geen kantoortoren. Wel dit.</h2>
+        <p>Websites vanaf € 1.450 excl. btw, een grondige WordPress-check of maatwerk in AI en 3D. De koffie staat klaar.</p>
+        <div class="slot-acties">
+          <a class="knop-primair" href="https://monastic.nl/websites/" target="_blank" rel="noopener">Websites &amp; vaste prijzen ↗</a>
+          <a class="knop-lijn" href="https://monastic.nl/wordpress/" target="_blank" rel="noopener">WordPress-check ↗</a>
+          <button type="button" class="knop-lijn" id="slot-vrij-knop">Vrij rondkijken in 3D</button>
+        </div>
+      </article>
+    </section>
   </main>
-  <p class="voet">Sleep om rond te kijken, scrol om in te zoomen · klik ‘Verhaal’ of druk op I om opnieuw te kijken.</p>
+
   <script type="module" src="app.js"></script>
 </body>
 </html>

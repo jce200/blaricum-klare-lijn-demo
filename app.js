@@ -2020,360 +2020,243 @@ function stopRondleiding() {
 }
 
 const kaderEl = document.querySelector('.kader');
-const knipEl = document.getElementById('scene-knip');
-const verhaalBalkEl = document.getElementById('verhaal-balk');
-const verhaalLabelEl = document.getElementById('verhaal-label');
-const verhaalTekstEl = document.getElementById('verhaal-tekst');
-const stapPunten = Array.from(document.querySelectorAll('.stap-punt'));
-const verhaalKnoppenEl = verhaalBalkEl ? verhaalBalkEl.querySelector('.verhaal-knoppen') : null;
-const volgendeKnop = document.getElementById('volgende-knop');
-const overslaanKnop = document.getElementById('overslaan-knop');
-const keuzeEl = document.getElementById('verhaal-keuze');
+const klokKnoppen = Array.from(document.querySelectorAll('#klok-nav button[data-stap]'));
+const secties = Array.from(document.querySelectorAll('#dag-spoor .hoofdstuk'));
+const vrijKnop = document.getElementById('vrij-knop');
+const slotVrijKnop = document.getElementById('slot-vrij-knop');
+const vrijTijdNav = document.getElementById('vrij-tijd-nav');
+const cartoucheEl = document.getElementById('cartouche');
 
-let laatsteBalkSleutel = '';
-let laatsteKeuzeSleutel = '';
-let actieveKeuzeActies = [];
-let knipTimer = null;
-
-function doeSceneKnip() {
-  if (!knipEl || isAfdruk) return;
-  knipEl.classList.add('aan');
-  clearTimeout(knipTimer);
-  knipTimer = setTimeout(() => knipEl.classList.remove('aan'), 170);
-}
-
-function toonVerhaalBalk(stapIdx, label, tekst, toonVolgende = true, toonKnoppen = true) {
-  if (!verhaalBalkEl) return;
-  if (!tekst) {
-    verhaalBalkEl.hidden = true;
-    laatsteBalkSleutel = '';
-    return;
-  }
-  const sl = `${stapIdx}|${label}|${tekst}|${toonVolgende}|${toonKnoppen}`;
-  if (sl !== laatsteBalkSleutel) {
-    laatsteBalkSleutel = sl;
-    if (verhaalLabelEl) verhaalLabelEl.textContent = label;
-    if (verhaalTekstEl) verhaalTekstEl.textContent = tekst;
-    stapPunten.forEach((p, idx) => {
-      p.classList.toggle('actief', idx === stapIdx);
-      p.classList.toggle('klaar', idx < stapIdx);
-    });
-    if (volgendeKnop) volgendeKnop.hidden = !toonVolgende;
-    if (verhaalKnoppenEl) verhaalKnoppenEl.hidden = !toonKnoppen;
-  }
-  verhaalBalkEl.hidden = isAfdruk && !window._toonUIInAfdruk;
-}
-
-function toonKeuzes(sleutel, items) {
-  if (!keuzeEl) return;
-  if (!items || !items.length) {
-    keuzeEl.hidden = true;
-    if (laatsteKeuzeSleutel) { keuzeEl.innerHTML = ''; laatsteKeuzeSleutel = ''; actieveKeuzeActies = []; }
-    return;
-  }
-  if (sleutel !== laatsteKeuzeSleutel) {
-    laatsteKeuzeSleutel = sleutel;
-    actieveKeuzeActies = items.map((it) => it.actie);
-    keuzeEl.innerHTML = '';
-    items.forEach((it, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'keuze-kaart';
-      btn.dataset.keuzeIdx = String(idx);
-      btn.innerHTML = `<span class="keuze-label">${it.label}</span><strong>${it.titel}</strong><span>${it.sub}</span>`;
-      btn.addEventListener('click', () => it.actie());
-      keuzeEl.appendChild(btn);
-    });
-  }
-  keuzeEl.hidden = isAfdruk && !window._toonUIInAfdruk;
-}
-
-function zetRegieUI(inRegie) {
-  stuur.enabled = !inRegie;
-  if (kaderEl) kaderEl.classList.toggle('in-regie', inRegie);
-}
-
-function stopIntro(autoParkeren = false) {
-  const wasActief = !!intro;
-  intro = null;
-  clearTimeout(knipTimer);
-  if (knipEl) knipEl.classList.remove('aan');
-  zetRegieUI(false);
-  toonVerhaalBalk(-1, '', '', false);
-  toonKeuzes('', null);
-  const knop = document.getElementById('intro-knop');
-  if (knop) { knop.setAttribute('aria-pressed', 'false'); knop.textContent = 'Verhaal'; }
-  if (porsche) {
-    porsche.group.visible = true;
-    porsche.uitlaatGroep.visible = false;
-    if (autoParkeren) {
-      porsche.zetIntroStand(1.0);
-      porsche.zetMotorLicht(0);
-    }
-  }
-  if (belHand) belHand.zetReik(0, null);
-  if (halSchim) halSchim.zetStaat(0);
-  LICHT.uGangLicht.value = gangLichtAan * LICHT.uBrandt.value;
-  if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, gangLichtAan, -1);
-  if (wasActief) werkCartoucheBij();
-}
-
-// ---- Rustige, volwassen 4-scènes film-noir verhaallijn "Alleen op afspraak" (100% één consistente 3D-tekenstijl!):
-//   01 kruising (6.2 s): Hoog zicht op het stille nachtelijke Blaricum met solide 3D-figuren -> zakt vloeiend naar grondniveau (44 cm).
-//   02 klinkers (5.4 s): Vaste grondcamera op 44 cm — de donkere 911 raast strak langs de lens over de klinkers.
-//   03 oprit    (6.0 s): Achter de grote boomstam & haag aan de Meentweg — 911 draait het donkere Monastic-erf op en dooft koplampen.
-//   04 hal      (slot) : Laag erfshot recht op de donkere voordeur -> stilte -> KLIK alleen halverlichting aan + schim achter halraam -> keuzes!
 const hoekVoorScherm = (h) => (camera.aspect < 1 ? Math.min(62, h + 14) : h);
 const smooth01 = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
-const tmpUitOog = new THREE.Vector3();
-const tmpUitDoel = new THREE.Vector3();
 
-function gaNaarScene(fase, metKnip = true) {
-  if (!intro) return;
-  if (metKnip) doeSceneKnip();
-  intro.fase = fase;
-  intro.t0 = performance.now();
-  toonKeuzes('', null);
+// ---- Eén dag in Blaricum (scroll-gestuurd: 09:00 -> 16:00 -> 20:30 -> 22:00, geen 3D-figuren!)
+// De 4 hoofdstukken liggen op u = 0, 1/3, 2/3, 1. Tussen 16:00 (Chapeau) en 20:30 (Meentweg)
+// volgt de camera een kwadratische boog buitenlangs het hoekpand, zodat er nooit door gevels wordt gevlogen.
+const DAG_STAPPEN = [
+  // 09:00 · Fris ochtendlicht over de rieten daken en de kruising van Blaricum
+  {
+    oog: new THREE.Vector3(-26.0, 7.6, 40.5),
+    doel: new THREE.Vector3(-5.5, 2.5, 16.0),
+    hoek: 36,
+    pT: 0.14,
+    kopLicht: 0.0,
+  },
+  // 16:00 · Warme namiddagzon: 911 volledig vrij op de klinkers rechts naast de kaart, terras & gevels zichtbaar
+  {
+    oog: new THREE.Vector3(-2.0, 2.15, 34.2),
+    doel: new THREE.Vector3(-14.2, 1.45, 25.0),
+    hoek: 36,
+    pT: 0.43,
+    kopLicht: 0.0,
+  },
+  // 20:30 · Blauwe schemer aan de Meentweg (achter de boom), lantaarns aan, 911 draait met lichtbundels de oprit op
+  {
+    oog: new THREE.Vector3(34.0, 1.85, -4.6),
+    doel: new THREE.Vector3(13.5, 2.35, -0.8),
+    hoek: 39,
+    pT: 0.87,
+    kopLicht: 0.9,
+  },
+  // 22:00 · Stil nachtelijk Monastic-erf: verlichte hal & voordeur vrij in het midden, 911 volledig op het grind rechts
+  {
+    oog: new THREE.Vector3(22.6, 2.35, 2.15),
+    doel: new THREE.Vector3(9.4, 2.1, -2.15),
+    hoek: 39,
+    pT: 1.0,
+    kopLicht: 0.0,
+  },
+];
+
+// Boogpunten tussen 16:00 en 20:30 (buitenlangs het hoekpand via de kruising)
+const BOOG_12_OOG = new THREE.Vector3(18.5, 4.4, 24.5);
+const BOOG_12_DOEL = new THREE.Vector3(4.0, 3.2, 8.5);
+
+let modus = 'scroll'; // 'scroll' | 'vrij'
+let dagStaten = null;
+let scrollU = 0;
+let doelScrollU = 0;
+let muisX = 0, muisY = 0;
+let parX = 0, parY = 0;
+let laatsteWolkNacht = null;
+let laatsteActieveStap = -1;
+const laatsteSlagZon = new THREE.Vector3(0, -1, 0);
+const laatsteSlagDoel = new THREE.Vector3(999, 0, 999);
+let laatsteSlagTijd = -9999;
+
+const tmpOog = new THREE.Vector3();
+const tmpDoel = new THREE.Vector3();
+const tmpVooruit = new THREE.Vector3();
+const tmpRechts = new THREE.Vector3();
+const tmpUp = new THREE.Vector3(0, 1, 0);
+
+function quadBezier(p0, p1, p2, t, uit) {
+  const m = 1 - t;
+  uit.set(
+    m * m * p0.x + 2 * m * t * p1.x + t * t * p2.x,
+    m * m * p0.y + 2 * m * t * p1.y + t * t * p2.y,
+    m * m * p0.z + 2 * m * t * p1.z + t * t * p2.z,
+  );
+  return uit;
 }
 
-function volgendeScene() {
-  if (!intro) return;
-  const volgorde = ['kruising', 'klinkers', 'oprit', 'hal'];
-  const idx = volgorde.indexOf(intro.fase);
-  if (idx >= 0 && idx < volgorde.length - 1) {
-    gaNaarScene(volgorde[idx + 1], true);
+function berekenScrollU() {
+  const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  return Math.max(0, Math.min(1, window.scrollY / maxScroll));
+}
+
+function pasDagScrollToe(uRaw, forceSlag = false) {
+  if (!dagStaten) return;
+  const u = Math.max(0, Math.min(1, uRaw));
+  const geschaald = u * 3;
+  const seg = Math.min(2, Math.floor(geschaald));
+  const f = Math.max(0, Math.min(1, geschaald - seg));
+  const e = f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
+
+  const stA = dagStaten[seg];
+  const stB = dagStaten[seg + 1];
+  const stapA = DAG_STAPPEN[seg];
+  const stapB = DAG_STAPPEN[seg + 1];
+
+  // 1. Halverlichting alleen bij 22:00 (laatste hoofdstuk)
+  gangLichtAan = smooth01((u - 0.78) / 0.18);
+
+  // 2. Licht, palet, lucht en nevel vloeiend interpoleren
+  pasKleurToe(stA, stB, f);
+  const br = LICHT.uBrandt.value;
+  const na = LICHT.uNacht.value;
+  if (stB.sm.lamplicht) zet(LICHT.uLampKleur.value, stB.sm.lamplicht);
+  else if (stA.sm.lamplicht) zet(LICHT.uLampKleur.value, stA.sm.lamplicht);
+
+  // 3. Lampen, maan, sterren, vogels en dag-/nachtwolken meebewegen met het tijdstip
+  for (const l of lampen) {
+    l.visible = br > 0.04;
+    l.material.opacity = br;
+  }
+  for (const k of lampKegels) k.visible = br > 0.04;
+  if (maan) {
+    maan.visible = na > 0.12;
+    maan.material.opacity = Math.min(1, (na - 0.12) / 0.5);
+  }
+  if (sterren) {
+    sterren.visible = na > 0.18;
+    sterren.material.opacity = 0.72 * Math.min(1, (na - 0.18) / 0.5);
+  }
+  if (vogels) vogels.group.visible = br < 0.35;
+
+  const wilWolkNacht = na > 0.45;
+  if (wilWolkNacht !== laatsteWolkNacht) {
+    laatsteWolkNacht = wilWolkNacht;
+    const wStijl = wilWolkNacht ? STIJLEN.bunker : STIJLEN.klareDag;
+    wolken.forEach((w, i) => {
+      w.material.map = wolkBeeld(wStijl, i % 3, wilWolkNacht);
+      w.visible = true;
+    });
+  }
+
+  // 4. Camera-standpunt (met schone buitenboog tussen 16:00 en 20:30) + subtiele muis-parallax
+  if (seg === 1) {
+    quadBezier(stapA.oog, BOOG_12_OOG, stapB.oog, e, tmpOog);
+    quadBezier(stapA.doel, BOOG_12_DOEL, stapB.doel, e, tmpDoel);
   } else {
-    slaIntroOver();
+    tmpOog.lerpVectors(stapA.oog, stapB.oog, e);
+    tmpDoel.lerpVectors(stapA.doel, stapB.doel, e);
+  }
+
+  tmpVooruit.subVectors(tmpDoel, tmpOog).normalize();
+  tmpRechts.crossVectors(tmpVooruit, tmpUp).normalize();
+  camera.position.copy(tmpOog)
+    .addScaledVector(tmpRechts, parX * 0.65)
+    .addScaledVector(tmpUp, -parY * 0.24);
+  stuur.target.copy(tmpDoel)
+    .addScaledVector(tmpRechts, parX * 0.14)
+    .addScaledVector(tmpUp, -parY * 0.06);
+  camera.fov = hoekVoorScherm(stapA.hoek + (stapB.hoek - stapA.hoek) * e);
+  camera.updateProjectionMatrix();
+
+  // 5. De Porsche 911 als rustige bijrol in het dorp
+  if (porsche) {
+    porsche.group.visible = true;
+    const pT = stapA.pT + (stapB.pT - stapA.pT) * e;
+    const kop = stapA.kopLicht + (stapB.kopLicht - stapA.kopLicht) * e;
+    porsche.zetIntroStand(pT);
+    porsche.uitlaatGroep.visible = false;
+    porsche.zetMotorLicht(kop);
+  }
+  if (intercom) intercom.zetStaat(br, 0, 0, gangLichtAan, -1);
+
+  // 6. Zonrichting + getempered bijwerken van de slagschaduwkaart voor soepel scrollen
+  LICHT.uZon.value.lerpVectors(stA.zon, stB.zon, e).normalize();
+  const nu = performance.now();
+  const zonVerschil = LICHT.uZon.value.distanceTo(laatsteSlagZon);
+  const doelVerschil = stuur.target.distanceTo(laatsteSlagDoel);
+  if (SLAG && (forceSlag || (nu - laatsteSlagTijd > 110 && (zonVerschil > 0.032 || doelVerschil > 10)))) {
+    slagKaart();
+    laatsteSlagZon.copy(LICHT.uZon.value);
+    laatsteSlagDoel.copy(stuur.target);
+    laatsteSlagTijd = nu;
+  }
+
+  // 7. Actieve tijd in de bovenbalk bijwerken
+  const actieveStap = u < 0.17 ? 0 : u < 0.50 ? 1 : u < 0.83 ? 2 : 3;
+  if (actieveStap !== laatsteActieveStap) {
+    laatsteActieveStap = actieveStap;
+    klokKnoppen.forEach((btn, i) => {
+      if (i === actieveStap) btn.setAttribute('aria-current', 'step');
+      else btn.removeAttribute('aria-current');
+    });
   }
 }
 
-function gaNaarVrij3D() {
-  intro = null;
-  clearTimeout(knipTimer);
-  if (knipEl) knipEl.classList.remove('aan');
-  gangLichtAan = 1.0;
-  LICHT.uGangLicht.value = LICHT.uBrandt.value;
-  standNaam = 'erf';
-  zetRegieUI(false);
-  toonVerhaalBalk(-1, '', '', false);
-  toonKeuzes('', null);
-  if (porsche) { porsche.group.visible = true; porsche.uitlaatGroep.visible = false; porsche.zetIntroStand(1.0); porsche.zetMotorLicht(0); }
-  if (belHand) belHand.zetReik(0, null);
-  if (halSchim) halSchim.zetStaat(0);
-  if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, 1.0, -1);
-  const knop = document.getElementById('intro-knop');
-  if (knop) { knop.setAttribute('aria-pressed', 'false'); knop.textContent = 'Verhaal'; }
-  werkCartoucheBij('Monastic · Het erf', 'Alleen de halverlichting brandt · sleep om rond te kijken');
-}
-
-function werkInteractiefVerhaalBij(nu) {
-  if (!intro) return;
-  const elapsed = nu - intro.t0;
-  if (lichtNaam !== 'nacht') zetTijd('nacht', true);
-  zetRegieUI(true);
-  if (belHand) belHand.zetReik(0, null);
-
-  if (intro.fase === 'kruising') {
-    // Scène 1 (6.2 s): Rustig overzicht over het nachtelijke Blaricum, daarna vloeiende afdaling tot 44 cm op de klinkers
-    const f = Math.min(1, elapsed / 6200);
-    const duik = f < 0.46 ? 0.0 : smooth01((f - 0.46) / 0.54);
-    camera.position.set(
-      -28.0 + (-14.6 - (-28.0)) * duik,
-      6.1 + (0.44 - 6.1) * duik,
-      38.5 + (34.8 - 38.5) * duik,
-    );
-    stuur.target.set(
-      -7.8 + (-15.5 - (-7.8)) * duik,
-      2.0 + (1.05 - 2.0) * duik,
-      18.6 + (25.0 - 18.6) * duik,
-    );
-    camera.fov = hoekVoorScherm(36 + 8 * duik);
-    camera.updateProjectionMatrix();
-
-    gangLichtAan = 0;
-    LICHT.uGangLicht.value = 0;
-    if (halSchim) halSchim.zetStaat(0);
-    if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, 0, -1);
-    if (porsche) { porsche.group.visible = false; porsche.uitlaatGroep.visible = false; porsche.zetMotorLicht(0); }
-
-    toonVerhaalBalk(
-      0,
-      '01 / 04 · BLARICUM · 22:14',
-      'Je hebt een afspraak op de Meentweg — bij een studio zonder bord aan de gevel.',
-      true,
-    );
-    toonKeuzes('', null);
-    // Geen knip nodig tussen Scène 1 en 2: de camera eindigt al exact op de grondpositie van Scène 2!
-    if (f >= 1) gaNaarScene('klinkers', false);
-
-  } else if (intro.fase === 'klinkers') {
-    // Scène 2 (5.4 s): Vaste grondcamera (44 cm) terwijl de donkere 911 rustig in beeld komt en strak langs de lens raast
-    const f = Math.min(1, elapsed / 5400);
-    camera.position.set(-14.6, 0.44, 34.8);
-    stuur.target.set(-15.5, 1.05, 25.0);
-    camera.fov = hoekVoorScherm(44);
-    camera.updateProjectionMatrix();
-
-    gangLichtAan = 0;
-    LICHT.uGangLicht.value = 0;
-    if (halSchim) halSchim.zetStaat(0);
-    if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, 0, -1);
-    if (porsche) {
-      porsche.group.visible = true;
-      porsche.zetIntroStand(0.06 + f * 0.50);
-      porsche.zetMotorLicht(1.0);
-      porsche.uitlaatGroep.visible = false; // strak noir: geen cartooneske rookwolkjes
-    }
-
-    toonVerhaalBalk(
-      1,
-      '02 / 04 · TORENLAAN',
-      'Geen kantoorpand aan de snelweg. Gewoon tussen de huizen in het dorp.',
-      true,
-    );
-    toonKeuzes('', null);
-    if (f >= 1) gaNaarScene('oprit', true);
-
-  } else if (intro.fase === 'oprit') {
-    // Scène 3 (6.0 s): Achter de grote boomstam & haag aan de Meentweg — 911 draait het donkere erf op en dooft koplampen
-    const f = Math.min(1, elapsed / 6000);
-    camera.position.set(33.2, 1.50, -5.2);
-    stuur.target.set(13.5, 2.35, -0.8);
-    camera.fov = hoekVoorScherm(39);
-    camera.updateProjectionMatrix();
-
-    gangLichtAan = 0;
-    LICHT.uGangLicht.value = 0;
-    if (halSchim) halSchim.zetStaat(0);
-    if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, 0, -1);
-    if (porsche) {
-      porsche.group.visible = true;
-      const pT = 0.58 + smooth01(Math.min(1, f / 0.78)) * 0.42;
-      porsche.zetIntroStand(pT);
-      porsche.zetMotorLicht(f < 0.80 ? 1.0 : Math.max(0, 1 - (f - 0.80) / 0.14));
-      porsche.uitlaatGroep.visible = false;
-    }
-
-    toonVerhaalBalk(
-      2,
-      '03 / 04 · MEENTWEG',
-      'Achter de haag ligt het pand in het donker. Even lijkt er niemand te zijn.',
-      true,
-    );
-    toonKeuzes('', null);
-    if (f >= 1) gaNaarScene('hal', true);
-
-  } else if (intro.fase === 'hal') {
-    // Scène 4 (slot): Kalm laag erfshot op de echte 3D-voordeur -> stilte -> KLIK halverlichting aan -> rustig silhouet -> keuzes
-    const halAan = elapsed >= 1500 ? 1.0 : 0.0;
-    const toonSchim = elapsed >= 2900 ? Math.max(0.25, 1 - smooth01((elapsed - 4600) / 2200)) : 0.0;
-    const trekTerug = elapsed < 3200 ? 0.0 : smooth01((elapsed - 3200) / 2600);
-
-    gangLichtAan = halAan;
-    LICHT.uGangLicht.value = halAan * LICHT.uBrandt.value;
-    if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, halAan, -1);
-    if (halSchim) halSchim.zetStaat(toonSchim * LICHT.uBrandt.value);
+function zetModus(nieuweModus) {
+  if (nieuweModus === modus) return;
+  modus = nieuweModus;
+  document.body.dataset.modus = modus;
+  const isVrij = modus === 'vrij';
+  stuur.enabled = isVrij;
+  if (vrijTijdNav) vrijTijdNav.hidden = !isVrij;
+  if (cartoucheEl) cartoucheEl.hidden = !isVrij || isAfdruk;
+  if (vrijKnop) {
+    vrijKnop.setAttribute('aria-pressed', String(isVrij));
+    vrijKnop.textContent = isVrij ? 'Terug naar dag' : 'Vrij 3D';
+  }
+  if (isVrij) {
+    // Houd het huidige lichtbeeld vast en sync de Dag/Nacht-knoppen in Vrij 3D
+    const startTijd = scrollU < 0.5 ? 'dag' : 'nacht';
+    gangLichtAan = startTijd === 'nacht' ? 1.0 : 0.0;
+    zetTijd(startTijd, true);
     if (porsche) {
       porsche.group.visible = true;
       porsche.uitlaatGroep.visible = false;
-      porsche.zetIntroStand(1.0);
       porsche.zetMotorLicht(0);
     }
-
-    tmpUitOog.set(14.5, 1.55, -3.05);
-    tmpUitDoel.set(8.6, 1.85, -1.25);
-    camera.position.lerpVectors(tmpUitOog, new THREE.Vector3(21.4, 2.15, 0.85), trekTerug);
-    stuur.target.lerpVectors(tmpUitDoel, new THREE.Vector3(10.6, 2.05, -0.85), trekTerug);
-    camera.fov = hoekVoorScherm(38 + 2 * trekTerug);
-    camera.updateProjectionMatrix();
-
-    if (elapsed < 1500) {
-      toonVerhaalBalk(3, '04 / 04 · MONASTIC', 'Even blijft het stil achter de donkere deur…', false);
-      toonKeuzes('', null);
-    } else if (elapsed < 3100) {
-      toonVerhaalBalk(3, '04 / 04 · MONASTIC', 'Dan springt alleen het licht in de hal aan.', false);
-      toonKeuzes('', null);
-    } else {
-      toonVerhaalBalk(
-        3,
-        '04 / 04 · MONASTIC · ALLEEN OP AFSPRAAK',
-        'Welkom bij Monastic — websites en digitaal handwerk uit Blaricum.',
-        false,
-        false,
-      );
-      toonKeuzes('slot-keuze', [
-        { label: '01 · Het dorp', titel: 'Verken Blaricum in 3D →', sub: 'Sleep & zoom vrij door het dorp (dag of nacht)', actie: () => gaNaarVrij3D() },
-        { label: '02 · Websites', titel: 'Websites & vaste prijzen ↗', sub: 'Eigen ontwerp vanaf € 1.450 excl. btw', actie: () => { window.open('https://monastic.nl/websites/', '_blank', 'noopener'); gaNaarVrij3D(); } },
-        { label: '03 · WordPress', titel: 'WordPress-check ↗', sub: 'Doorlichting met herstel (€ 249) of overstappen', actie: () => { window.open('https://monastic.nl/wordpress/', '_blank', 'noopener'); gaNaarVrij3D(); } },
-      ]);
-    }
+    werkCartoucheBij('Blaricum · Vrij 3D', 'Sleep om te draaien, scrol om in te zoomen');
+  } else {
+    reis = null;
+    kleurReis = null;
+    laatsteWolkNacht = null;
+    doelScrollU = berekenScrollU();
+    scrollU = doelScrollU;
+    pasDagScrollToe(scrollU, true);
   }
 }
 
-function startIntro() {
-  if (intro) { stopIntro(true); return; }
-  stopRondleiding();
-  reis = null;
-  gangLichtAan = 0;
-  LICHT.uGangLicht.value = 0;
-  if (porsche) { porsche.group.visible = false; porsche.uitlaatGroep.visible = false; porsche.zetMotorLicht(0); }
-  if (halSchim) halSchim.zetStaat(0);
-  intro = { fase: 'kruising', t0: performance.now() };
-  zetRegieUI(true);
-  toonKeuzes('', null);
-  const knop = document.getElementById('intro-knop');
-  if (knop) { knop.setAttribute('aria-pressed', 'true'); knop.textContent = 'Stop verhaal'; }
+function scrolNaarStap(stapIdx) {
+  if (modus !== 'scroll') zetModus('scroll');
+  const doelSec = secties[stapIdx];
+  if (!doelSec) return;
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const doelY = stapIdx === 0 ? 0 : Math.min(maxScroll, doelSec.offsetTop);
+  window.scrollTo({ top: doelY, behavior: 'smooth' });
 }
 
-function slaIntroOver() {
-  if (!intro) return;
-  gangLichtAan = 1.0;
-  LICHT.uGangLicht.value = LICHT.uBrandt.value;
-  stopIntro(true);
-  naar('erf', false);
-}
-
-function startRondleiding() {
-  if (rondleiding) { stopRondleiding(); return; }
-  stopIntro(true);
-  reis = null;
-  const ogen = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-9, 15, 43),
-    new THREE.Vector3(-28, 5.2, 30),
-    new THREE.Vector3(-29.5, 1.9, 21.5),
-    new THREE.Vector3(-29.2, 2.3, 12.2),
-    new THREE.Vector3(-34.8, 3.85, 3.6),
-    new THREE.Vector3(-10, 6.0, 34),
-    new THREE.Vector3(24, 3.8, 16),
-    new THREE.Vector3(31, 2.5, 1.2),
-    new THREE.Vector3(16, 13, 28),
-  ], true);
-  const doelen = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(2, 4, 7),
-    new THREE.Vector3(-5, 4.2, 10),
-    new THREE.Vector3(-8.5, 4.2, 11.5),
-    new THREE.Vector3(-22.0, 2.5, 5.0),
-    new THREE.Vector3(-24.2, 1.55, -7.8),
-    new THREE.Vector3(-4, 4.0, 12),
-    new THREE.Vector3(4, 3.8, 8),
-    new THREE.Vector3(8, 4.2, 3),
-    new THREE.Vector3(2, 4.2, 7),
-  ], true);
-  rondleiding = { t0: performance.now(), duur: 38000, ogen, doelen };
-  const knop = document.getElementById('rondleiding');
-  if (knop) { knop.setAttribute('aria-pressed', 'true'); knop.textContent = 'Stop rondleiding'; }
-  for (const k of document.querySelectorAll('[data-stand]')) k.setAttribute('aria-pressed', 'false');
-}
-
-// Van het ene standpunt naar het andere: oog en doel schuiven samen, een goede seconde.
+// Van het ene standpunt naar het andere (voor ?stand=... of programmatisch gebruik in Vrij 3D).
 let reis = null;
 function naar(naam, meteen) {
   const s = STANDEN[naam];
   if (!s) return;
   stopRondleiding();
-  stopIntro(true);
   standNaam = naam;
-  for (const k of document.querySelectorAll('[data-stand]')) k.setAttribute('aria-pressed', String(k.dataset.stand === naam));
   werkCartoucheBij();
   const doel = { oog: new THREE.Vector3(...s.oog), doel: new THREE.Vector3(...s.doel), hoek: hoekVoorScherm(s.hoek) };
   if (meteen || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -2491,27 +2374,21 @@ async function begin() {
   erfDetails = bouwErfDetails();
   scene.add(erfDetails.groep);
 
-  // De strakke Ligne Claire Porsche 930 Turbo (weinig binnenlijnen, krachtige buitenomtrek + subtiele uitlaatpufjes!)
+  // De strakke Ligne Claire Porsche 930 Turbo als subtiele Blaricum-bijrol (zonder rookwolkjes)
   pLijnMat = lijnShader(0.24);
   pRandMat = rompRand(id.lamp, id.autoraam);
   porsche = bouwPorscheLeven(gesplitst.porsche, rompMat, pRandMat, pLijnMat, gloed);
   scene.add(porsche.group, porsche.uitlaatGroep);
 
-  // De echte Monastic-intercom + wandlantaarn + solide 3D-dorpsfiguren + 3D-halschim
+  // De echte Monastic-intercom + wandlantaarn — bewust GEEN 3D-poppetjes of schimmen in het dorp!
   intercom = bouwIntercom(gloed, lMat.uniforms.uRes, lMat.uniforms.uLijn);
   scene.add(intercom.group);
-  belHand = bouwBelHandCel(LICHT.uNacht);
-  scene.add(belHand.groep);
-  dorpFiguren = bouwDorpFiguren();
-  scene.add(dorpFiguren.groep);
-  halSchim = bouwHalSchim();
-  scene.add(halSchim.groep);
 
-  // Nachtwolken met rustige maanlichtrand (11 vaste platen hoog rondom het dorp) + fijne nachtsterren
+  // Wolken rondom het dorp + fijne nachtsterren
   const plekken = [[-520, 190, -640, 300], [260, 250, -820, 380], [760, 170, -300, 260], [-820, 230, 180, 340], [520, 210, 640, 300], [-240, 260, 860, 360],
     [-60, 360, -900, 460], [560, 130, -720, 300], [980, 330, -640, 420], [-900, 150, -420, 320], [100, 150, 900, 300]];
   for (const [x, y, z, b] of plekken) {
-    const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: wolkBeeld(STIJLEN.klareDag, 0, true), depthWrite: false, fog: false }));
+    const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: wolkBeeld(STIJLEN.klareDag, 0, false), depthWrite: false, fog: false }));
     w.position.set(x, y, z);
     w.scale.set(b, b * 420 / 1024, 1);
     wolken.push(w);
@@ -2522,18 +2399,18 @@ async function begin() {
   sterren.visible = false;
   scene.add(sterren);
 
-  // Echte straatlantaarns + Monastic wandlantaarn boven de intercom + subtiele avond-etalagegloed (niet te fel!)
+  // Echte straatlantaarns + Monastic wandlantaarn boven de intercom + subtiele avond-etalagegloed
   const etalageGloed = [
     [-1.76, 0.8, 16.12, 2.0], [3.16, 0.8, 12.90, 2.0], [-7.39, 0.8, 15.44, 2.0],
   ];
   const wandLantaarn = [
-    [8.25, 2.08, -1.62, 1.75],   // subtiele koperen wandlantaarn boven de Monastic-intercom
+    [8.25, 2.08, -1.62, 1.75],
   ];
   const kringen = [...(model.lampen || []).map((q) => [...q, 4.25]), ...wandLantaarn, ...etalageGloed].slice(0, 40);
   kringen.forEach((q, i) => LICHT.uLamp.value[i].set(q[0], q[1], q[2], q[3]));
   LICHT.uLampN.value = kringen.length;
 
-  // Volumetrische zachte lichtkegels & rijke warme bloom-lichtkransen rond elke straatlantaarn
+  // Volumetrische zachte lichtkegels & warme lichtkransen rond elke straatlantaarn
   lampKegelMat = maakLichtKegelMat(0xf7ea92, 0.20);
   const straalGeo = new THREE.CylinderGeometry(0.18, 2.25, 3.6, 16, 1, true);
   straalGeo.translate(0, -1.8, 0);
@@ -2555,7 +2432,7 @@ async function begin() {
     scene.add(keg);
   }
 
-  // De maansikkel met rustige zilverblauwe hof exact uitgelijnd op LICHT.uMaanDir
+  // De maansikkel met rustige zilverblauwe hof
   maan = new THREE.Sprite(new THREE.SpriteMaterial({ map: maanBeeld(), depthWrite: false, fog: false }));
   maan.position.set(420, 260, -980);
   maan.scale.set(175, 175, 1);
@@ -2566,46 +2443,68 @@ async function begin() {
   vogels.update(0);
   scene.add(vogels.group);
 
-  naar(vraag.get('stand') || 'hoekpand', true);
-  zetTijd(vraag.get('tijd') || 'nacht', true);
+  // Bereken de 4 daglichtstaten één keer vooraf zodat scrollen altijd 60 fps blijft
+  dagStaten = [
+    kleurDoelStaat(STIJLEN.klareDag, STEMMINGEN.ochtend),
+    kleurDoelStaat(STIJLEN.klareDag, STEMMINGEN.namiddag),
+    kleurDoelStaat(STIJLEN.bunker, STEMMINGEN.schemer),
+    kleurDoelStaat(STIJLEN.bunker, STEMMINGEN.nacht),
+  ];
+
+  // Initiele stijl & startmodus
+  slagMat.color.set(STIJLEN.klareDag.inkt);
+  lijnMaat = STIJLEN.klareDag.lijn || 1;
   maat();
   new ResizeObserver(maat).observe(doek);
-  for (const k of document.querySelectorAll('[data-stand]')) k.addEventListener('click', () => naar(k.dataset.stand));
-  for (const k of document.querySelectorAll('[data-tijd]')) k.addEventListener('click', () => {
-    if (intro) stopIntro(true);
-    zetTijd(k.dataset.tijd);
-  });
+
   const zetSfeer = (s) => {
     if (kaderEl) kaderEl.dataset.sfeer = s;
     for (const b of document.querySelectorAll('[data-sfeer]')) b.setAttribute('aria-pressed', String(b.dataset.sfeer === s));
   };
   for (const k of document.querySelectorAll('[data-sfeer]')) k.addEventListener('click', () => zetSfeer(k.dataset.sfeer));
   if (vraag.has('sfeer')) zetSfeer(vraag.get('sfeer'));
-  const introKnop = document.getElementById('intro-knop');
-  if (introKnop) introKnop.addEventListener('click', startIntro);
-  if (volgendeKnop) volgendeKnop.addEventListener('click', volgendeScene);
-  if (overslaanKnop) overslaanKnop.addEventListener('click', slaIntroOver);
+
+  // Klokknoppen & scroll-hint
+  klokKnoppen.forEach((btn) => btn.addEventListener('click', () => scrolNaarStap(Number(btn.dataset.stap))));
+  for (const h of document.querySelectorAll('[data-naar-stap]')) {
+    h.addEventListener('click', () => scrolNaarStap(Number(h.dataset.naarStap)));
+  }
+
+  // Vrij 3D schakelaars & Dag/Nacht in Vrij 3D
+  if (vrijKnop) vrijKnop.addEventListener('click', () => zetModus(modus === 'vrij' ? 'scroll' : 'vrij'));
+  if (slotVrijKnop) slotVrijKnop.addEventListener('click', () => zetModus('vrij'));
+  for (const k of document.querySelectorAll('[data-tijd]')) {
+    k.addEventListener('click', () => {
+      gangLichtAan = k.dataset.tijd === 'nacht' ? 1.0 : 0.0;
+      zetTijd(k.dataset.tijd);
+    });
+  }
   stuur.addEventListener('start', () => { reis = null; stopRondleiding(); });
 
-  // Sneltoetsen: 1-3 kiezen het vervolg in Scène 4, pijltje-rechts/spatie volgende scène, I herstart verhaal, Esc overslaan.
-  const standLijst = ['hoekpand', 'kruising', 'wijzer', 'erf', 'straat', 'plein', 'dorp'];
+  // Scroll + subtiele muis-parallax (direct op seconde 0 voelbaar echt 3D!)
+  window.addEventListener('scroll', () => {
+    if (modus === 'scroll') doelScrollU = berekenScrollU();
+  }, { passive: true });
+  window.addEventListener('pointermove', (ev) => {
+    if (modus !== 'scroll' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    muisX = (ev.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    muisY = (ev.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+  }, { passive: true });
   window.addEventListener('keydown', (ev) => {
     if (ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName)) return;
-    if (ev.key === 'Escape' && intro) { slaIntroOver(); return; }
-    if (intro && (ev.key === 'ArrowRight' || ev.code === 'Space') && intro.fase !== 'hal') {
-      ev.preventDefault(); volgendeScene(); return;
-    }
-    if (intro && intro.fase === 'hal' && ev.key >= '1' && ev.key <= '3') {
-      const fn = actieveKeuzeActies[Number(ev.key) - 1];
-      if (fn) { ev.preventDefault(); fn(); return; }
-    }
-    if (!intro && ev.key >= '1' && ev.key <= '7') naar(standLijst[Number(ev.key) - 1]);
-    else if (ev.key.toLowerCase() === 'i') startIntro();
+    if (ev.key === 'Escape' && modus === 'vrij') { zetModus('scroll'); return; }
   });
 
-  // Speel het rustige film-noir verhaal direct af bij openen (tenzij een vaste stand of ?afdruk is gevraagd).
-  if (!isAfdruk && !vraag.has('stand') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    startIntro();
+  // Start direct op 09:00 (of in Vrij 3D als ?stand= is meegegeven)
+  if (vraag.has('stand')) {
+    zetModus('vrij');
+    naar(vraag.get('stand'), true);
+    zetTijd(vraag.get('tijd') || 'dag', true);
+  } else {
+    stuur.enabled = false;
+    doelScrollU = berekenScrollU();
+    scrollU = doelScrollU;
+    pasDagScrollToe(scrollU, true);
   }
 
   melding.hidden = true;
@@ -2618,23 +2517,27 @@ async function begin() {
     renderer.render(scene, camera);
   };
   window.toon = (stand, stijl, licht) => {
-    stopIntro(false);
+    zetModus('vrij');
     naar(stand, true);
     kleur(stijl, licht, true);
-    gangLichtAan = 1.0;
-    LICHT.uGangLicht.value = LICHT.uBrandt.value;
+    gangLichtAan = licht === 'nacht' ? 1.0 : 0.0;
+    LICHT.uGangLicht.value = gangLichtAan * LICHT.uBrandt.value;
     if (porsche) { porsche.group.visible = true; porsche.uitlaatGroep.visible = false; porsche.zetIntroStand(1.0); porsche.zetMotorLicht(0); }
-    if (belHand) belHand.zetReik(0, null);
-    if (halSchim) halSchim.zetStaat(0);
     if (intercom) intercom.zetStaat(LICHT.uBrandt.value, 0, 0, gangLichtAan, -1);
     if (vogels) vogels.update(0);
     renderNu();
   };
-  window.toonScene = (fase, elapsedMs = 2000) => {
-    stopIntro(false);
-    window._toonUIInAfdruk = true;
-    intro = { fase, t0: performance.now() - elapsedMs };
-    werkInteractiefVerhaalBij(performance.now());
+  window.toonDagStap = (stapIdx) => {
+    const idx = Math.max(0, Math.min(3, Number(stapIdx) || 0));
+    if (modus !== 'scroll') zetModus('scroll');
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const doelSec = secties[idx];
+    const doelY = idx === 0 ? 0 : Math.min(maxScroll, doelSec ? doelSec.offsetTop : Math.round((idx / 3) * maxScroll));
+    window.scrollTo({ top: doelY, behavior: 'instant' });
+    parX = 0; parY = 0; muisX = 0; muisY = 0;
+    doelScrollU = idx / 3;
+    scrollU = doelScrollU;
+    pasDagScrollToe(scrollU, false);
     renderNu();
   };
 
@@ -2643,32 +2546,26 @@ async function begin() {
   renderer.setAnimationLoop((nu) => {
     const sec = isAfdruk ? 0 : nu * 0.001;
     LICHT.uTijd.value = sec;
-    if (kleurReis) {
-      const t = Math.min(1, (nu - kleurReis.t0) / kleurReis.duur);
-      pasKleurToe(kleurReis.van, kleurReis.naar, t);
-      if (t >= 1) kleurReis = null;
-    }
     if (!isAfdruk && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (let i = 0; i < wolken.length; i++) {
         wolken[i].position.x = wolkBasis[i][0] + Math.sin(sec * 0.012 + i) * 38;
       }
       if (vogels && vogels.group.visible) vogels.update(sec);
     }
-    if (intro) {
-      werkInteractiefVerhaalBij(nu);
+
+    if (modus === 'scroll') {
+      doelScrollU = berekenScrollU();
+      scrollU += (doelScrollU - scrollU) * 0.11;
+      parX += (muisX - parX) * 0.06;
+      parY += (muisY - parY) * 0.06;
+      pasDagScrollToe(scrollU, false);
     } else {
-      if (rondleiding) {
-        const u = ((nu - rondleiding.t0) % rondleiding.duur) / rondleiding.duur;
-        rondleiding.ogen.getPointAt(u, camera.position);
-        rondleiding.doelen.getPointAt(u, stuur.target);
-        camera.fov = 36 + Math.sin(u * Math.PI * 2) * 3;
-        camera.updateProjectionMatrix();
-        const fase = u < 0.22 ? ['Het hoekpand', 'Hoek Meentweg en Huizerweg'] :
-                     u < 0.46 ? ['De kruising', 'Langs Bistrot Chapeau en de bomen'] :
-                     u < 0.68 ? ['Albert Heijn', 'Het dorpsplein van Blaricum'] :
-                                ['Het erf & Huizerweg', 'Terug richting het hoekpand'];
-        werkCartoucheBij(`Rondleiding · ${fase[0]}`, fase[1]);
-      } else if (reis) {
+      if (kleurReis) {
+        const t = Math.min(1, (nu - kleurReis.t0) / kleurReis.duur);
+        pasKleurToe(kleurReis.van, kleurReis.naar, t);
+        if (t >= 1) kleurReis = null;
+      }
+      if (reis) {
         const t = Math.min(1, (nu - reis.t0) / reis.duur);
         const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
         camera.position.lerpVectors(reis.van.oog, reis.naar.oog, e);
@@ -2678,8 +2575,9 @@ async function begin() {
         if (t >= 1) reis = null;
       }
     }
+
     stuur.update();
-    if (SLAG && !reis && !intro && beelden % 20 === 0) {
+    if (SLAG && modus === 'vrij' && !reis && beelden % 20 === 0) {
       const wil = Math.min(280, Math.max(55, camera.position.distanceTo(stuur.target) * 1.25));
       if (Math.abs(wil - slagVeld) > 0.3 * slagVeld || slagMidden.distanceTo(new THREE.Vector3(stuur.target.x, 0, stuur.target.z)) > 0.35 * slagVeld) slagKaart();
     }
