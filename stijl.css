@@ -220,63 +220,53 @@ body[data-modus="vrij"] #doek:active { cursor: grabbing; }
 }
 body[data-modus="vrij"] .dag-spoor { display: none; }
 
-.hoofdstuk {
-  min-height: 165svh;
-  padding: 0 24px;
-}
-.hoofdstuk[data-stap="0"] { min-height: 120svh; }
+.hoofdstuk { min-height: 150svh; padding: 0 24px; }
 .hoofdstuk[data-stap="3"] { min-height: 100svh; }
 
+/* De zin zelf staat als letters in het dorp (app.js, bouwTitel) en hier alleen nog voor wie het beeld niet ziet
+   (schermlezer, zoekmachine). Wat hier zichtbaar blijft is het bijschrift in de onderste filmbalk en, bij het
+   laatste shot, de knoppen. */
 .zin {
   position: sticky;
-  top: calc(var(--balk-h) + (100svh - var(--balk-h)) * 0.5);
-  transform: translateY(-50%);
+  top: calc(100svh - var(--film-balk, 60px) * 0.5 - 22px);
   width: fit-content;
-  max-width: min(17.5em, calc(100vw - 48px));
+  max-width: calc(100vw - 48px);
   margin: 0 auto;
-  padding: 0.9em 1.5em 1.1em;
   text-align: center;
-  color: #f4f0d8;
-  font-size: clamp(34px, 6.1vw, 92px);
-  background: radial-gradient(ellipse closest-side, rgba(8, 24, 32, 0.80), rgba(8, 24, 32, 0.62) 55%, rgba(8, 24, 32, 0) 100%);
   will-change: opacity;
 }
-.hoofdstuk[data-stap="0"] .zin { top: calc(var(--balk-h) + (100svh - var(--balk-h)) * 0.5); }
 .zin h1,
 .zin h2 {
-  margin: 0;
-  font-family: "Fraunces", Georgia, serif;
-  font-weight: 400;
-  font-size: 1em;
-  line-height: 1.06;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-  text-shadow: 0 1px 14px rgba(6, 18, 24, 0.55);
+  position: absolute;
+  width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 .zin-label {
   display: block;
-  margin-bottom: 1.1em;
-  font-size: clamp(11px, 0.16em, 15px);
+  font-size: 12px;
   font-weight: 400;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.34em;
   text-transform: uppercase;
-  color: #f3a83c;
+  color: #e9b660;
 }
-.scroll-hint {
-  pointer-events: auto;
-  appearance: none;
-  display: block;
-  margin: 0.55em auto 0;
-  font: 300 clamp(20px, 0.34em, 30px)/1 var(--letter);
-  color: #f4f0d8;
-  background: transparent;
-  border: none;
-  padding: 6px 14px;
-  cursor: pointer;
-  opacity: 0.8;
+.hoofdstuk[data-stap="3"] .zin { top: calc(100svh - var(--film-balk, 60px) - 96px); }
+.hoofdstuk[data-stap="3"] .zin-label { display: none; }
+.scroll-hint { display: none; }
+
+/* Bioscoopformaat: in het scrollverhaal dekken twee inktbalken het beeld af tot 2,39:1. De hoogte van een balk
+   volgt uit de maat van het kader zelf. Bij vrij rondkijken is het hele beeld te zien. */
+.kader { container-type: size; }
+.film-balk {
+  position: absolute; left: 0; right: 0; z-index: 3;
+  height: max(0px, calc((100cqh - 100cqw / 2.39) / 2));
+  background: #071318;
+  pointer-events: none;
 }
-.scroll-hint:hover { opacity: 1; }
-.scroll-hint:focus-visible { outline: 2px solid #f4f0d8; outline-offset: 2px; }
+.film-boven { top: 0; }
+.film-onder { bottom: 0; }
+body[data-modus="vrij"] .film-balk { display: none; }
+.knip { position: absolute; inset: 0; z-index: 4; background: #071318; opacity: 0; pointer-events: none; }
+body[data-modus="vrij"] .knip { display: none; }
 
 .slot-acties {
   pointer-events: auto;
@@ -284,7 +274,7 @@ body[data-modus="vrij"] .dag-spoor { display: none; }
   flex-wrap: wrap;
   justify-content: center;
   gap: 9px;
-  margin-top: 30px;
+  margin-top: 0;
 }
 .knop-primair,
 .knop-lijn {

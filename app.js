@@ -2186,6 +2186,52 @@ const PAD_DOEL = new THREE.CatmullRomCurve3([
 // Het eindbeeld staat op de Meentweg en kijkt over de haag naar de voordeur: de Porsche staat dan half achter de
 // haag op het erf, rechts van het midden, en de lantaarn bij de oprit valt buiten beeld. (Het eerdere eindbeeld
 // stond op de oprit zelf, met de auto groot op de voorgrond.)
+// ---- De shots van het scrollverhaal (de eigenaar: "meer cinematografisch"). Geen vlucht meer van begin tot eind
+// maar vier gemonteerde beelden met elk één langzame beweging en een lange lens, in bioscoopformaat (stijl.css):
+//   1 kraan    van hoog boven de Torenlaan zakt de camera naar de kruising; het hoekpand groot in beeld
+//   2 rijder   vlak boven de klinkers de Meentweg in, met een lange lens; de Porsche rijdt ver vooruit weg
+//   3 inrijden langzaam naar de lantaarn en het verlichte raam onder de maan
+//   4 kraan    achter de haag omhoog: het erf van Monastic komt vrij, het licht in de hal gaat aan
+// Elk begin- en eindpunt en de lijn ertussen is tegen de hoogtekaart gelegd (geen pand of haag binnen 0,6 m).
+// `tekst`: de zin van het shot staat als grote letters in het dorp zelf, achter de daken (plek van het midden,
+// breedte in meters); nokken en kruinen vallen eroverheen. Geen laag over het beeld.
+const V = (p) => new THREE.Vector3(...p);
+const SHOTS = [
+  { oog: [V([-36, 12.5, 50]), V([-25, 6.8, 40])], doel: [V([-4, 11.0, 14]), V([-5.5, 10.0, 16])], hoek: [30, 28], porsche: [0.10, 0.26], kop: 0,
+    tekst: { regels: ['Digitale ideeën,', 'zorgvuldig gebouwd.'], plek: [31, 21.5, -28], breed: 50 } },
+  { oog: [V([-16, 1.2, 36]), V([-11, 1.4, 33])], doel: [V([-1, 7.0, 17]), V([-1, 7.0, 17])], hoek: [30, 30], porsche: [0.50, 0.66], kop: 0,
+    tekst: { regels: ['Websites die', 'rustig overtuigen.'], plek: [21.0, 15.2, -14.8], breed: 15 } },
+  { oog: [V([11.2, 2.3, 17.6]), V([13.4, 2.6, 15.6])], doel: [V([16.9, 5.6, 7.1]), V([17.0, 6.2, 7.0])], hoek: [34, 30], porsche: [1, 1], kop: 0,
+    tekst: { regels: ['AI die echt', 'iets oplost.'], plek: [33.7, 16.0, -61.1], breed: 22 } },
+  { oog: [V([22.5, 1.95, 6.0]), V([23.4, 4.6, 7.0])], doel: [V([9.4, 2.0, -2.15]), V([8.0, 5.2, -4.5])], hoek: [36, 34], porsche: [1, 1], kop: 0,
+    tekst: { regels: ['Ruimte om een', 'verhaal te beleven.'], plek: [-8.3, 12.4, -27.2], breed: 19 } },
+];
+const titels = [];
+const titelDag = new THREE.Color(), titelNacht = new THREE.Color();
+const knipEl = document.getElementById('knip');
+// Een zin als vlak in de wereld: de letters (Fraunces) op een doorzichtig doek, recht overeind, gericht naar waar de
+// camera van dat shot staat. Het vlak schrijft geen diepte maar leest hem wel: wat ervoor staat, valt eroverheen.
+function bouwTitel(shot) {
+  const { regels, plek, breed } = shot.tekst;
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  const maat = 220, letter = `400 ${maat}px "Fraunces", Georgia, serif`;
+  g.font = letter;
+  const b = Math.max(...regels.map((t) => g.measureText(t).width));
+  c.width = Math.ceil(b + 80); c.height = Math.ceil(regels.length * maat * 1.08 + 90);
+  g.font = letter; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#ffffff';
+  regels.forEach((t, i) => g.fillText(t, c.width / 2, 40 + maat * 0.86 + i * maat * 1.08));
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breed, breed * c.height / c.width),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+  mesh.position.set(...plek);
+  const oog = shot.oog[0].clone().lerp(shot.oog[1], 0.5);
+  mesh.rotation.y = Math.atan2(oog.x - plek[0], oog.z - plek[2]);
+  mesh.visible = false;
+  mesh.renderOrder = 5;
+  return mesh;
+}
+
 // Waar de Porsche is op zijn route (0..1) bij welke scrollstand: hij rijdt het dorp door terwijl de camera nog
 // boven de kruising hangt en staat al op het erf als de camera de Meentweg in komt. Een auto die bij het dorp
 // hoort, niet de hoofdpersoon.
@@ -2269,13 +2315,18 @@ function berekenScrollU() {
 function pasDagScrollToe(uRaw, forceSlag = false) {
   if (!dagStaten) return;
   const u = Math.max(0, Math.min(1, uRaw));
-  const geschaald = u * 3;
-  const seg = Math.min(2, Math.floor(geschaald));
-  const f = Math.max(0, Math.min(1, geschaald - seg));
+  // Het verhaal is gemonteerd: vier shots achter elkaar, elk een kwart van het scrollen, met een harde las ertussen.
+  // Binnen een shot schuift het licht een eind op naar het volgende tijdstip; op de las verspringt de tijd, zoals
+  // in een film.
+  const si = Math.min(SHOTS.length - 1, Math.floor(u * SHOTS.length));
+  const sf = Math.max(0, Math.min(1, u * SHOTS.length - si));
+  const shot = SHOTS[si];
+  const seg = Math.min(2, si);
+  const f = si >= 3 ? 1 : sf * 0.45 + (si === 2 ? 0 : 0);
   const e = f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
 
-  const stA = dagStaten[seg];
-  const stB = dagStaten[seg + 1];
+  const stA = si >= 3 ? dagStaten[2] : dagStaten[si];
+  const stB = si >= 3 ? dagStaten[3] : dagStaten[si + 1];
   const stapA = DAG_STAPPEN[seg];
   const stapB = DAG_STAPPEN[seg + 1];
 
@@ -2318,28 +2369,43 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
   if (stripSfeer) for (const w of wolken) w.visible = false;
 
   // 4. Camera-standpunt (met schone buitenboog tussen 16:00 en 20:30) + subtiele muis-parallax
-  // Eén doorlopend pad (PAD_OOG, PAD_DOEL), met een zachte aanloop en uitloop over het geheel.
-  const uPad = u * u * (3 - 2 * u);
-  PAD_OOG.getPoint(uPad, tmpOog);
-  PAD_DOEL.getPoint(uPad, tmpDoel);
+  // Binnen een shot één langzame, rechte camerabeweging (kraan, rijder of inrijden), gelijkmatig met het scrollen.
+  tmpOog.lerpVectors(shot.oog[0], shot.oog[1], sf);
+  tmpDoel.lerpVectors(shot.doel[0], shot.doel[1], sf);
 
   tmpVooruit.subVectors(tmpDoel, tmpOog).normalize();
   tmpRechts.crossVectors(tmpVooruit, tmpUp).normalize();
   camera.position.copy(tmpOog)
-    .addScaledVector(tmpRechts, parX * 0.65)
-    .addScaledVector(tmpUp, -parY * 0.24);
+    .addScaledVector(tmpRechts, parX * 0.28)
+    .addScaledVector(tmpUp, -parY * 0.10);
   stuur.target.copy(tmpDoel)
     .addScaledVector(tmpRechts, parX * 0.14)
     .addScaledVector(tmpUp, -parY * 0.06);
   houdCameraVrij(camera.position, stuur.target);      // vangnet: ook met de muis opzij niet in een gevel
-  camera.fov = hoekVoorScherm(36 + 3 * uPad);
+  camera.fov = hoekVoorScherm(shot.hoek[0] + (shot.hoek[1] - shot.hoek[0]) * sf);
+  // De las: het beeld zakt heel kort weg in de inkt en komt terug op het volgende shot.
+  if (knipEl) {
+    const las = Math.abs(u * SHOTS.length - Math.round(u * SHOTS.length)) / SHOTS.length;
+    const bijLas = Math.round(u * SHOTS.length) > 0 && Math.round(u * SHOTS.length) < SHOTS.length;
+    const dek = bijLas ? Math.max(0, 1 - las / 0.010) : 0;
+    if (knipEl._dek !== dek) { knipEl._dek = dek; knipEl.style.opacity = dek.toFixed(3); }
+  }
+  // De titels staan in het dorp: alleen die van dit shot, en hij komt op na de las.
+  for (let i = 0; i < titels.length; i++) {
+    const t = titels[i];
+    t.visible = i === si && modus === 'scroll';
+    if (!t.visible) continue;
+    const op = smooth01((sf - 0.03) / 0.2);
+    t.material.opacity = op;
+    t.material.color.lerpColors(titelDag, titelNacht, smooth01((LICHT.uNacht.value - 0.25) / 0.4));
+  }
   camera.updateProjectionMatrix();
 
   // 5. De Porsche 911 als rustige bijrol in het dorp
   if (porsche) {
     porsche.group.visible = true;
-    const pT = sleutel(PORSCHE_SLEUTELS, u);
-    const kop = sleutel(KOPLICHT_SLEUTELS, u);
+    const pT = shot.porsche[0] + (shot.porsche[1] - shot.porsche[0]) * sf;
+    const kop = shot.kop * LICHT.uBrandt.value;
     porsche.zetIntroStand(pT);
     porsche.uitlaatGroep.visible = false;
     porsche.zetMotorLicht(kop);
@@ -2363,9 +2429,9 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
   for (const sec of secties) {
     const zin = sec.firstElementChild;
     if (!zin) continue;
-    const r = zin.getBoundingClientRect();
-    const uit = Math.abs((r.top + r.height / 2) - vh * 0.5) / (vh * 0.5);
-    const zicht = Math.max(0, Math.min(1, (0.78 - uit) / 0.34));
+    // Het bijschrift van een deel staat er zolang dat deel het midden van het venster bedekt.
+    const r = sec.getBoundingClientRect();
+    const zicht = Math.max(0, Math.min(1, Math.min(vh * 0.5 - r.top, r.bottom - vh * 0.5) / (vh * 0.14)));
     if (zin._zicht !== zicht) { zin._zicht = zicht; zin.style.opacity = zicht.toFixed(3); zin.style.visibility = zicht > 0.01 ? 'visible' : 'hidden'; }
   }
 
@@ -2458,6 +2524,11 @@ async function begin() {
     laad('romp-normaal.bin', Int8Array), laad('romp-slot.bin', Uint8Array), laad('lijn-pos.bin', Float32Array),
     laad('lijn-n.bin', Int8Array), laad('lijn-eig.bin', Float32Array),
   ]);
+  // De titels in het dorp, zodra de letter er is (anders tekent het doek ze in de reserveletter).
+  try { await document.fonts.load('400 220px "Fraunces"'); } catch (fout) { /* dan de reserveletter */ }
+  for (const shot of SHOTS) { const t = bouwTitel(shot); titels.push(t); scene.add(t); }
+  zet(titelDag, '#0c2029'); zet(titelNacht, '#eef0c8');
+
   // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
   try { HK.data = await laad('hoogte.bin', Uint8Array); } catch (fout) { console.warn('Geen hoogtekaart: de camera wordt niet tegengehouden.'); }
 
