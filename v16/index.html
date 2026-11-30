@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monastic · Blaricum in klare lijn</title>
+  <link rel="icon" href="../favicon.svg">
+  <link rel="stylesheet" href="stijl.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/jsm/" } }
+  </script>
+</head>
+<body>
+  <header class="balk">
+    <img class="merk" src="../woordmerk.svg" alt="Monastic">
+    <div class="balk-acties">
+      <button type="button" id="intro-knop" class="actie" aria-pressed="false">Verhaal</button>
+      <nav class="keuze" aria-label="Tijdstip">
+        <button type="button" data-tijd="dag" aria-pressed="false">Dag</button>
+        <button type="button" data-tijd="nacht" aria-pressed="true">Nacht</button>
+      </nav>
+      <nav class="keuze" aria-label="Sfeer">
+        <button type="button" data-sfeer="noir" aria-pressed="true">Noir</button>
+        <button type="button" data-sfeer="album" aria-pressed="false">Album</button>
+      </nav>
+    </div>
+  </header>
+  <main class="kader" data-sfeer="noir">
+    <canvas id="doek"></canvas>
+    <div class="sfeer-textuur" aria-hidden="true"></div>
+    <div class="sfeer-vignet" aria-hidden="true"></div>
+    <div class="scene-knip" id="scene-knip" aria-hidden="true"></div>
+
+    <!-- Rustig, goed leesbaar film-noir vertelkader op één vaste plek met eigen tempo-regeling -->
+    <section class="verhaal-balk" id="verhaal-balk" hidden aria-live="polite">
+      <div class="verhaal-kop">
+        <span class="verhaal-label" id="verhaal-label">01 / 04 · BLARICUM · 22:14</span>
+        <div class="verhaal-stappen" id="verhaal-stappen" aria-hidden="true">
+          <span class="stap-punt" data-stap="0"></span>
+          <span class="stap-punt" data-stap="1"></span>
+          <span class="stap-punt" data-stap="2"></span>
+          <span class="stap-punt" data-stap="3"></span>
+        </div>
+      </div>
+      <p class="verhaal-tekst" id="verhaal-tekst"></p>
+      <div class="verhaal-knoppen">
+        <button type="button" id="volgende-knop" class="verhaal-btn primair">Volgende →</button>
+        <button type="button" id="overslaan-knop" class="verhaal-btn">Overslaan</button>
+      </div>
+    </section>
+
+    <div class="verhaal-keuze" id="verhaal-keuze" hidden role="group" aria-label="Vervolg"></div>
+
+    <aside class="cartouche" id="cartouche" aria-live="polite">
+      <strong id="cartouche-titel">Monastic · Blaricum</strong>
+      <span id="cartouche-sub">Meentweg &amp; Huizerweg</span>
+    </aside>
+    <p class="melding" id="melding">Het dorp wordt getekend.</p>
+  </main>
+  <p class="voet">Sleep om rond te kijken, scrol om in te zoomen · klik ‘Verhaal’ of druk op I om opnieuw te kijken.</p>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

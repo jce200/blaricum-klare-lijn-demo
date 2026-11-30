@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monastic · Overzicht van alle 3D-versies</title>
+  <link rel="icon" href="../favicon.svg">
+  <style>
+    @font-face { font-family: "Futura PT"; font-weight: 300; src: url("../letters/futura-pt-300.woff2") format("woff2"); font-display: swap; }
+    @font-face { font-family: "Futura PT"; font-weight: 400; src: url("../letters/futura-pt-400.woff2") format("woff2"); font-display: swap; }
+
+    :root {
+      --papier: #f6f2e7;
+      --inkt: #14110f;
+      --zacht: #666057;
+      --accent: #f0d06e;
+      --letter: "Futura PT", "Jost", "Century Gothic", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--papier);
+      color: var(--inkt);
+      font: 400 16px/1.5 var(--letter);
+      padding: 36px 22px 64px;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 20px;
+      margin-bottom: 30px;
+      border-bottom: 2.5px solid var(--inkt);
+      flex-wrap: wrap;
+    }
+    .merk { height: 16px; width: auto; filter: invert(1); display: block; }
+    .sub-kop { font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--zacht); }
+
+    h1 {
+      margin: 0 0 8px;
+      font-weight: 300;
+      font-size: clamp(28px, 4vw, 40px);
+      line-height: 1.12;
+      letter-spacing: -0.01em;
+    }
+    .intro {
+      margin: 0 0 28px;
+      color: #2f2b26;
+      max-width: 660px;
+    }
+
+    h2 {
+      margin: 32px 0 14px;
+      font-weight: 400;
+      font-size: 12.5px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--zacht);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .kaart {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 20px 20px;
+      background: #fffdf7;
+      border: 2px solid var(--inkt);
+      box-shadow: 4px 4px 0 rgba(20, 17, 15, 0.9);
+      text-decoration: none;
+      color: inherit;
+      transition: transform 130ms, box-shadow 130ms, background-color 130ms;
+    }
+    .kaart:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 6px 6px 0 rgba(20, 17, 15, 0.95);
+    }
+    .kaart.uitgelicht {
+      background: #0d1622;
+      color: #f6f1e4;
+    }
+    .kaart.uitgelicht .badge {
+      background: var(--accent);
+      color: #0b111a;
+      border-color: #06080b;
+    }
+    .kaart.uitgelicht p { color: rgba(246, 241, 228, 0.82); }
+    .kaart.uitgelicht .link-voet { color: var(--accent); border-top-color: rgba(246, 241, 228, 0.18); }
+
+    .boven {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 3px 8px 4px;
+      border: 1.5px solid var(--inkt);
+      background: var(--papier);
+    }
+    .datum {
+      font-size: 12px;
+      color: var(--zacht);
+    }
+    .kaart.uitgelicht .datum { color: rgba(246, 241, 228, 0.62); }
+    .kaart h3 {
+      margin: 0 0 6px;
+      font-weight: 400;
+      font-size: 20px;
+      line-height: 1.2;
+    }
+    .kaart p {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.45;
+      color: #3a352e;
+    }
+    .link-voet {
+      padding-top: 10px;
+      border-top: 1px solid rgba(20, 17, 15, 0.15);
+      font-size: 13.5px;
+      letter-spacing: 0.03em;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img class="merk" src="../woordmerk.svg" alt="Monastic">
+      <span class="sub-kop">Blaricum 3D · Versie-overzicht</span>
+    </header>
+
+    <h1>Alle online 3D-versies</h1>
+    <p class="intro">Alle grote ontwerpstappen van het 3D-dorp Blaricum op één plek — rechtstreeks klikbaar in de browser, van de nieuwste scroll-dag en het Art Deco-zijspoor terug naar de allereerste Klare Lijn-proef.</p>
+
+    <h2>Huidige hoofdversies</h2>
+    <div class="grid">
+      <a class="kaart uitgelicht" href="../">
+        <div>
+          <div class="boven"><span class="badge">v17 · Actueel</span><span class="datum">30 nov</span></div>
+          <h3>Eén dag in Blaricum</h3>
+          <p>Scroll-gestuurde Klare Lijn van 09:00 naar 22:00 met muis-parallax, geen 3D-poppetjes, Album/Noir-sfeer en Vrij 3D.</p>
+        </div>
+        <div class="link-voet">Open v17 (live root) →</div>
+      </a>
+
+      <a class="kaart uitgelicht" href="../art-deco/">
+        <div>
+          <div class="boven"><span class="badge">Art Deco Noir</span><span class="datum">30 nov</span></div>
+          <h3>Film Noir / Art Deco 3D</h3>
+          <p>Zelfstandige 3D-stijl met petrol-obsidiaan chiaroscuro, gouden lichtkegels, raamprojecties op het grind en 4 standpunten.</p>
+        </div>
+        <div class="link-voet">Open Art Deco 3D →</div>
+      </a>
+    </div>
+
+    <h2>Eerdere mijlpalen (archief)</h2>
+    <div class="grid">
+      <a class="kaart" href="../v16/">
+        <div>
+          <div class="boven"><span class="badge">v16</span><span class="datum">28 nov</span></div>
+          <h3>Alleen op afspraak (4 scènes)</h3>
+          <p>Rustig vol-scherm 3D-noir verhaal met 44 cm klinkershot, achter-de-boom shot, solide 3D-figuren en keuzekaarten.</p>
+        </div>
+        <div class="link-voet">Open v16 →</div>
+      </a>
+
+      <a class="kaart" href="../v15/">
+        <div>
+          <div class="boven"><span class="badge">v15</span><span class="datum">27 nov</span></div>
+          <h3>Geanimeerd stripboek</h3>
+          <p>Experimenteel 2-pagina stripboek (Overdag → 's Avonds) met witte kaders, Kuifje-spraakballonnen en 7 limited-cel frames.</p>
+        </div>
+        <div class="link-voet">Open v15 →</div>
+      </a>
+
+      <a class="kaart" href="../v14/">
+        <div>
+          <div class="boven"><span class="badge">v14</span><span class="datum">27 nov</span></div>
+          <h3>Donkere voorgevel &amp; Noir/Album</h3>
+          <p>6-shots 3D film-noir met tegenlicht-voorgevel, grondcamera (44 cm), achter-de-boom shot en sterke Noir/Album-overlays.</p>
+        </div>
+        <div class="link-voet">Open v14 →</div>
+      </a>
+
+      <a class="kaart" href="../v12/">
+        <div>
+          <div class="boven"><span class="badge">v12</span><span class="datum">27 nov</span></div>
+          <h3>Klinkerstraten &amp; schim-cel</h3>
+          <p>Klinkerstraten, donker kantoor met alleen halverlichting en een 3-frame film-noir schim-cel achter het halraam.</p>
+        </div>
+        <div class="link-voet">Open v12 →</div>
+      </a>
+
+      <a class="kaart" href="../v10/">
+        <div>
+          <div class="boven"><span class="badge">v10</span><span class="datum">27 nov</span></div>
+          <h3>3D-achtergevel &amp; 4-luik sfeer</h3>
+          <p>Volledige 3D-achtergevel van het Monastic-pand (paneeldeuren, roeden, dakkapellen), boekhandel-borden en erfaankleding.</p>
+        </div>
+        <div class="link-voet">Open v10 →</div>
+      </a>
+
+      <a class="kaart" href="../v8/">
+        <div>
+          <div class="boven"><span class="badge">v8</span><span class="datum">27 nov</span></div>
+          <h3>Kuifje dossier-verhaal</h3>
+          <p>Interactief meerpersoonsverhaal met keuzes, 2D limited-cel beelden in de 911 en bij het aanbellen, plus maanreflecties.</p>
+        </div>
+        <div class="link-voet">Open v8 →</div>
+      </a>
+
+      <a class="kaart" href="../v1/">
+        <div>
+          <div class="boven"><span class="badge">v1</span><span class="datum">25 nov</span></div>
+          <h3>Eerste Klare Lijn 3D-demo</h3>
+          <p>De eerste interactieve Klare Lijn-versie van Blaricum met hersteld Bistrot Chapeau en de Porsche 930-intro.</p>
+        </div>
+        <div class="link-voet">Open v1 →</div>
+      </a>
+    </div>
+  </div>
+</body>
+</html>
