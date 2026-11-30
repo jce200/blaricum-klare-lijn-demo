@@ -85,7 +85,8 @@ export function stripStemming(naam) {
   const sm = STEMMINGEN[naam], s = STRIP[naam] || STRIP.nacht;
   const lucht = hexUit(trap(s.lucht));
   return { ...sm, strip: s, inkt: '#0a1d26', wolken: false, lamplicht: sm.lamplicht ? '#f3a83c' : undefined,
-    lucht: { ...sm.lucht, laag: lucht, midden: lucht, hoog: lucht },
+    // De lucht is een was (app.js, uVerf): van `laag` aan de horizon naar `hoog` bovenin.
+    lucht: { ...sm.lucht, laag: hexUit(trap(s.lucht + 0.10)), midden: lucht, hoog: hexUit(trap(s.lucht - 0.07)) },
     nevel: { kleur: lucht, van: 120, tot: 520, max: s.verte } };
 }
 

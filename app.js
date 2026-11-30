@@ -137,6 +137,14 @@ const SLAGCODE = `
     float warm = smoothstep(0.10, 0.30, k.r - k.b) * smoothstep(0.45, 0.62, k.r);
     return mix(g, k, warm);
   }
+  // Strip, verf: de kleur dekt niet overal even vol, zoals gouache of waterverf op papier. Een trage wolk en een
+  // fijnere vlek, vast aan de wereld (hij schuift niet mee met de camera). Omdat klStripKleur daarna de tint bij
+  // de helderheid zoekt, schuift een vlek langs de trap van de drie inkten en wordt hij niet grijs.
+  vec3 klVerf(vec3 k, vec3 p) {
+    if (uStrip < 0.001) return k;
+    float w = 0.62 * klRuis(p * 0.21) + 0.38 * klRuis(p * 0.83 + 13.0);
+    return k * (1.0 + 0.11 * uStrip * w);
+  }
   bool klSlag(vec3 p, vec3 n, float weg) {
     if (uSlag < 0.5) return false;
     vec3 q = uKlare > 0.5
@@ -152,7 +160,15 @@ const SLAGCODE = `
   }
   vec3 klNevel(vec3 kleur, float afstand) {
     float vlek = uKlare > 0.5 ? 0.0 : (0.6 * klRuis(vec3(gl_FragCoord.xy * 0.055, 1.0)) + 0.7 * klRuis(vec3(gl_FragCoord.xy * 0.007, 7.0)));
-    if (uStrip > 0.001) kleur = mix(kleur, klStripKleur(kleur), uStrip);
+    if (uStrip > 0.001) {
+      kleur = mix(kleur, klStripKleur(kleur), uStrip);
+      // Papierkorrel in de kleur zelf, vast aan het vel (het scherm): het sterkst in de donkere inkt, waar hij als
+      // lichte spikkels door de kleur komt.
+      float korrel = 0.7 * klRuis(vec3(gl_FragCoord.xy * 0.85, 5.0)) + 0.5 * klRuis(vec3(gl_FragCoord.xy * 0.31, 9.0));
+      float donker = 1.0 - dot(kleur, vec3(0.3, 0.59, 0.11));
+      vec3 metNevel = mix(kleur, uNevel, uNevelMaat.z * smoothstep(uNevelMaat.x, uNevelMaat.y, afstand));
+      return metNevel + uStrip * (0.014 + 0.026 * donker) * korrel;
+    }
     return mix(kleur, uNevel, uNevelMaat.z * smoothstep(uNevelMaat.x, uNevelMaat.y, afstand)) * (1.0 + 0.022 * vlek);
   }
   float klLamp(vec3 p, vec3 n) {
@@ -560,11 +576,23 @@ const vlakShader = (vakken, id) => new THREE.ShaderMaterial({
         float kansA = klHash(vec3(blok, floor(dot(vP, n) * 1.3) + 3.3));
         float langs = fract(ua / 1.15 + klHash(vec3(rijA, 4.1, blok.y)));
         float streep = (1.0 - smoothstep(0.05, 0.05 + fwA * 1.5, abs(fva - 0.5)))
-                     * step(0.56, kansA) * smoothstep(0.0, 0.06, langs) * (1.0 - smoothstep(0.62, 0.70, langs));
+                     * step(0.40, kansA) * smoothstep(0.0, 0.06, langs) * (1.0 - smoothstep(0.62, 0.70, langs));
         float fadeA = (1.0 - smoothstep(22.0, 44.0, dist)) * (1.0 - smoothstep(0.30, 0.50, fwA));
         k = mix(k, uInktKleur, streep * fadeA * 0.62);
       }
-      gl_FragColor = vec4(klNevel(k, length(cameraPosition - vP)), 1.0);
+      // Strip: ook op de grond is schaduw getekend: schuine pennenstreepjes in groepjes waar een slagschaduw ligt.
+      if (uStrip > 0.5 && inSlag && n.y > 0.85 && dist < 40.0) {
+        float dg = (vP.x + vP.z) * 0.7071, lg = (vP.x - vP.z) * 0.7071;
+        float fg = fract(dg / 0.26);
+        float fwG = max(fwidth(dg / 0.26), 0.01);
+        vec2 blokG = floor(vec2(dg / 1.9, lg / 3.1));
+        float langsG = fract(lg / 1.6 + klHash(vec3(floor(dg / 0.26), 2.7, blokG.y)));
+        float streepG = (1.0 - smoothstep(0.045, 0.045 + fwG * 1.5, abs(fg - 0.5)))
+                      * step(0.45, klHash(vec3(blokG, 8.8))) * smoothstep(0.0, 0.07, langsG) * (1.0 - smoothstep(0.55, 0.66, langsG));
+        float fadeG = (1.0 - smoothstep(18.0, 38.0, dist)) * (1.0 - smoothstep(0.30, 0.50, fwG));
+        k = mix(k, uInktKleur, streepG * fadeG * 0.55);
+      }
+      gl_FragColor = vec4(klNevel(klVerf(k, vP), length(cameraPosition - vP)), 1.0);
     }`,
   side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2,
 });
@@ -650,7 +678,7 @@ const rompShader = (vakken, palet, id) => new THREE.ShaderMaterial({
         }
       }
 
-      gl_FragColor = vec4(klNevel(k, length(cameraPosition - vP)), 1.0);
+      gl_FragColor = vec4(klNevel(klVerf(k, vP), length(cameraPosition - vP)), 1.0);
     }`,
   polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2,
 });
@@ -811,7 +839,7 @@ const lijnShader = (creaseLim = 0.58) => new THREE.ShaderMaterial({
 const luchtShader = () => new THREE.ShaderMaterial({
   uniforms: {
     uLaag: { value: new THREE.Color() }, uMidden: { value: new THREE.Color() }, uHoog: { value: new THREE.Color() },
-    uBand: { value: new THREE.Vector2(0.03, 0.1) }, uWolk: { value: 0 },
+    uBand: { value: new THREE.Vector2(0.03, 0.1) }, uWolk: { value: 0 }, uVerf: { value: 0 },
   },
   vertexShader: `
     varying vec3 vR;
@@ -823,7 +851,7 @@ const luchtShader = () => new THREE.ShaderMaterial({
   fragmentShader: `
     uniform vec3 uLaag, uMidden, uHoog;
     uniform vec2 uBand;
-    uniform float uWolk;
+    uniform float uWolk, uVerf;
     varying vec3 vR;
     ${RUIS}
     void main() {
@@ -833,7 +861,17 @@ const luchtShader = () => new THREE.ShaderMaterial({
       float h = r.y;
       float g1 = uBand.x + uWolk * (0.022 * grof - 0.014 * bult);
       float g2 = uBand.y + uWolk * (0.05 * grof - 0.034 * bult);
-      gl_FragColor = vec4(h < g1 ? uLaag : (h < g2 ? uMidden : uHoog), 1.0);
+      vec3 k = h < g1 ? uLaag : (h < g2 ? uMidden : uHoog);
+      // Strip, verf: de lucht is een was. Lichter aan de horizon, donkerder bovenin, met trage wolkige vlekken en
+      // dezelfde papierkorrel als de rest van het vel.
+      if (uVerf > 0.001) {
+        vec3 was = mix(uLaag, uHoog, smoothstep(-0.02, 0.55, h));
+        was *= 1.0 + 0.07 * klRuis(vec3(r.x * 2.3, h * 4.0, r.z * 2.3)) + 0.035 * klRuis(vec3(r.x * 7.0, h * 9.0 + 3.0, r.z * 7.0));
+        float korrel = 0.7 * klRuis(vec3(gl_FragCoord.xy * 0.85, 5.0)) + 0.5 * klRuis(vec3(gl_FragCoord.xy * 0.31, 9.0));
+        was += (0.014 + 0.026 * (1.0 - dot(was, vec3(0.3, 0.59, 0.11)))) * korrel;
+        k = mix(k, was, uVerf);
+      }
+      gl_FragColor = vec4(k, 1.0);
     }`,
   side: THREE.BackSide, depthWrite: false, depthTest: true,
 });
@@ -955,6 +993,7 @@ function pasKleurToe(a, b, t) {
   LICHT.uKlare.value = a.klare + (b.klare - a.klare) * e;
   LICHT.uBunker.value = a.bunker + (b.bunker - a.bunker) * e;
   LICHT.uStrip.value = a.strip + (b.strip - a.strip) * e;
+  lucht.uniforms.uVerf.value = LICHT.uStrip.value;
   LICHT.uRegen.value = a.regen + (b.regen - a.regen) * e;
   LICHT.uPlasKleur.value.lerpColors(a.plasKleur, b.plasKleur, e);
   LICHT.uInktKleur.value.lerpColors(a.inkt, b.inkt, e);
@@ -1131,17 +1170,19 @@ let maanSikkel = null, maanVol = null;
 function volleMaanBeeld() {
   if (maanVol) return maanVol;
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = 512;
   const g = c.getContext('2d');
-  const hof = g.createRadialGradient(128, 128, 70, 128, 128, 126);
-  hof.addColorStop(0, 'rgba(214, 222, 170, 0.30)');
+  // Een ruime hof die uitvloeit in de lucht: het enige zachte verloop in het beeld, naast de lantaarns.
+  const hof = g.createRadialGradient(256, 256, 70, 256, 256, 254);
+  hof.addColorStop(0, 'rgba(214, 222, 170, 0.42)');
+  hof.addColorStop(0.45, 'rgba(214, 222, 170, 0.14)');
   hof.addColorStop(1, 'rgba(214, 222, 170, 0)');
   g.fillStyle = hof;
-  g.fillRect(0, 0, 256, 256);
+  g.fillRect(0, 0, 512, 512);
   g.fillStyle = '#dcdfae';
-  g.beginPath(); g.arc(128, 128, 74, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(256, 256, 80, 0, Math.PI * 2); g.fill();
   g.fillStyle = 'rgba(150, 170, 140, 0.20)';
-  for (const [x, y, rr] of [[104, 108, 20], [146, 140, 26], [150, 96, 12], [112, 156, 13]]) { g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill(); }
+  for (const [x, y, rr] of [[230, 234, 22], [276, 270, 28], [280, 222, 13], [238, 286, 14]]) { g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill(); }
   maanVol = new THREE.CanvasTexture(c);
   maanVol.colorSpace = THREE.SRGBColorSpace;
   return maanVol;
@@ -2536,7 +2577,7 @@ async function begin() {
     if ((s === 'strip') === stripSfeer) return;
     stripSfeer = s === 'strip';
     dagStaten = stripSfeer ? stripStaten : gewoneStaten;
-    if (maan) { maan.material.map = stripSfeer ? volleMaanBeeld() : maanSikkel; maan.scale.setScalar(stripSfeer ? 300 : 175); }
+    if (maan) { maan.material.map = stripSfeer ? volleMaanBeeld() : maanSikkel; maan.scale.setScalar(stripSfeer ? 555 : 175); }
     laatsteWolkNacht = null;
     if (modus === 'vrij') zetTijd(lichtNaam === 'dag' ? 'dag' : 'nacht', true);
     else pasDagScrollToe(scrollU, true);
