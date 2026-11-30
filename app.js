@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STIJLEN } from './stijlen.js';
-import { STEMMINGEN, paletRij, zonRichting, hex } from './stemmingen.js';
+import { STEMMINGEN, paletRij, zonRichting, hex, stripStemming } from './stemmingen.js';
 import { bouwIntercom, bouwBelHandCel, bouwBoekhandelBorden, bouwErfDetails, bouwDorpFiguren, bouwHalSchim, INTERCOM_POS, INTERCOM_NORMAAL } from './verhaal.js';
 
 const vraag = new URLSearchParams(location.search);
@@ -82,7 +82,7 @@ const LICHT = {
   uKopPos: { value: new THREE.Vector3(0, 0.64, 0) }, uKopDir: { value: new THREE.Vector3(0, 0, 1) }, uKopAan: { value: 0 },
   uLampKleur: { value: new THREE.Color(0.914, 0.835, 0.412) }, uNacht: { value: 0 },
   uMaanDir: { value: new THREE.Vector3(420, 260, -980).normalize() },
-  uGangLicht: { value: 0 },
+  uGangLicht: { value: 0 }, uStrip: { value: 0 },
 };
 
 // Ruis die vastzit aan de wereld: dezelfde plek geeft altijd dezelfde waarde, dus een bochtje blijft staan
@@ -123,6 +123,20 @@ const SLAGCODE = `
   uniform float uNacht;
   uniform vec3 uMaanDir;
   uniform float uGangLicht;
+  uniform float uStrip;
+  // Sfeer "Strip": het hele beeld in één kleurfamilie, zoals een plaat die met drie inkten is gedrukt. Elke kleur
+  // wordt de blauwgroene tint van dezelfde helderheid (diep petrol, blauwgroen, bleek geelgroen); alleen wat warm
+  // is (een raam, een lantaarn, de kring eronder, overdag een oranje dak) houdt zijn oranje. Zo zit de sfeer in
+  // het palet en niet in een laag over het beeld.
+  vec3 klStripKleur(vec3 k) {
+    const vec3 c0 = vec3(0.051, 0.153, 0.192), c1 = vec3(0.114, 0.278, 0.325), c2 = vec3(0.310, 0.518, 0.502), c3 = vec3(0.875, 0.878, 0.667);
+    const vec3 gew = vec3(0.3, 0.59, 0.11);
+    float l = dot(k, gew), l0 = dot(c0, gew), l1 = dot(c1, gew), l2 = dot(c2, gew), l3 = dot(c3, gew);
+    vec3 g = l < l1 ? mix(c0, c1, clamp((l - l0) / (l1 - l0), 0.0, 1.0))
+           : (l < l2 ? mix(c1, c2, (l - l1) / (l2 - l1)) : mix(c2, c3, clamp((l - l2) / (l3 - l2), 0.0, 1.0)));
+    float warm = smoothstep(0.10, 0.30, k.r - k.b) * smoothstep(0.45, 0.62, k.r);
+    return mix(g, k, warm);
+  }
   bool klSlag(vec3 p, vec3 n, float weg) {
     if (uSlag < 0.5) return false;
     vec3 q = uKlare > 0.5
@@ -138,6 +152,7 @@ const SLAGCODE = `
   }
   vec3 klNevel(vec3 kleur, float afstand) {
     float vlek = uKlare > 0.5 ? 0.0 : (0.6 * klRuis(vec3(gl_FragCoord.xy * 0.055, 1.0)) + 0.7 * klRuis(vec3(gl_FragCoord.xy * 0.007, 7.0)));
+    if (uStrip > 0.001) kleur = mix(kleur, klStripKleur(kleur), uStrip);
     return mix(kleur, uNevel, uNevelMaat.z * smoothstep(uNevelMaat.x, uNevelMaat.y, afstand)) * (1.0 + 0.022 * vlek);
   }
   float klLamp(vec3 p, vec3 n) {
@@ -533,6 +548,22 @@ const vlakShader = (vakken, id) => new THREE.ShaderMaterial({
         k = mix(k, uInktKleur, randPlas * 0.86);
       }
 
+      // Strip: arcering. Op een muur in de schaduw staan korte liggende pennenstreepjes, in groepjes en niet
+      // overal, vast aan de muur: de tekenaar zet schaduw met lijnen, niet met een donkerder verfvlak alleen.
+      if (uStrip > 0.5 && !licht && !isRuit && abs(n.y) < 0.35 && dist < 46.0 && vP.y > 0.45) {
+        vec3 tangA = normalize(vec3(-n.z, 0.0, n.x));
+        float ua = dot(vP, tangA), va = vP.y;
+        float rijA = floor(va / 0.21);
+        float fva = fract(va / 0.21);
+        float fwA = max(fwidth(va / 0.21), 0.01);
+        vec2 blok = floor(vec2(ua / 2.6 + rijA * 0.37, va / 1.25));
+        float kansA = klHash(vec3(blok, floor(dot(vP, n) * 1.3) + 3.3));
+        float langs = fract(ua / 1.15 + klHash(vec3(rijA, 4.1, blok.y)));
+        float streep = (1.0 - smoothstep(0.05, 0.05 + fwA * 1.5, abs(fva - 0.5)))
+                     * step(0.56, kansA) * smoothstep(0.0, 0.06, langs) * (1.0 - smoothstep(0.62, 0.70, langs));
+        float fadeA = (1.0 - smoothstep(22.0, 44.0, dist)) * (1.0 - smoothstep(0.30, 0.50, fwA));
+        k = mix(k, uInktKleur, streep * fadeA * 0.62);
+      }
       gl_FragColor = vec4(klNevel(k, length(cameraPosition - vP)), 1.0);
     }`,
   side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2,
@@ -565,6 +596,9 @@ const rompShader = (vakken, palet, id) => new THREE.ShaderMaterial({
       int s = int(vVak.x + 0.5);
       float rand = uKlare > 0.5 ? 0.12 : (-0.12 + 0.16 * klRuis(vP * 1.7));
       bool licht = vVak.y > 0.5 && dot(n, uZon) > rand && !klSlag(vP, n, 0.32);
+      // Strip: een kruin is één toon. Met een zonkant en een schaduwkant is hij een belichte bol (overdag harde
+      // schuine vlakken); alleen de onderste plukken (toon 0 in het model) blijven donker, als getekende onderkant.
+      if (uStrip > 0.5 && (s == ${id.blad_a} || s == ${id.blad_b} || s == ${id.blad_c})) licht = vVak.y > 0.5;
       vec3 k = palet[s * 2 + (licht ? 0 : 1)];
 
       // Zuivere Ligne Claire Porsche-lak (zoals de rode Porsche op het voorbeeld!):
@@ -891,10 +925,11 @@ function kleurDoelStaat(st, sm) {
     plassen: sm.plassen || 0,
     klare: sm.klare || 0,
     bunker: sm.bunker || 0,
+    strip: sm.strip ? 1 : 0,
     regen: sm.regen || 0,
     plasKleur: c(midden),
-    inkt: c(st.inkt),
-    inktHex: st.inkt,
+    inkt: c(sm.inkt || st.inkt),
+    inktHex: sm.inkt || st.inkt,
     papier: st.papier,
     lijnMaat: st.lijn || 1,
     wolkenZichtbaar: sm.wolken,
@@ -919,6 +954,7 @@ function pasKleurToe(a, b, t) {
   LICHT.uPlassen.value = a.plassen + (b.plassen - a.plassen) * e;
   LICHT.uKlare.value = a.klare + (b.klare - a.klare) * e;
   LICHT.uBunker.value = a.bunker + (b.bunker - a.bunker) * e;
+  LICHT.uStrip.value = a.strip + (b.strip - a.strip) * e;
   LICHT.uRegen.value = a.regen + (b.regen - a.regen) * e;
   LICHT.uPlasKleur.value.lerpColors(a.plasKleur, b.plasKleur, e);
   LICHT.uInktKleur.value.lerpColors(a.inkt, b.inkt, e);
@@ -947,12 +983,12 @@ let huidigeKleurStaat = null;
 function kleur(naam, licht, meteen = false) {
   stijlNaam = STIJLEN[naam] ? naam : stijlNaam;
   lichtNaam = STEMMINGEN[licht] ? licht : lichtNaam;
-  const st = STIJLEN[stijlNaam], sm = STEMMINGEN[lichtNaam];
+  const st = STIJLEN[stijlNaam], sm = stripSfeer ? stripStemming(lichtNaam) : STEMMINGEN[lichtNaam];
   const doel = kleurDoelStaat(st, sm);
   document.querySelector('.kader').style.background = doel.hoogHex;
   slagMat.color.set(st.inkt);
   lijnMaat = doel.lijnMaat;
-  wolken.forEach((w, i) => { w.material.map = wolkBeeld(st, i % 3, !!sm.nacht); w.visible = sm.wolken; });
+  wolken.forEach((w, i) => { w.material.map = wolkBeeld(st, i % 3, !!sm.nacht); w.visible = sm.wolken && !stripSfeer; });
   for (const l of lampen) l.visible = sm.brandt;
   for (const k of lampKegels) k.visible = sm.brandt;
   if (maan) maan.visible = !!sm.nacht;
@@ -988,6 +1024,7 @@ function kleur(naam, licht, meteen = false) {
       plassen: LICHT.uPlassen.value,
       klare: LICHT.uKlare.value,
       bunker: LICHT.uBunker.value,
+      strip: LICHT.uStrip.value,
       regen: LICHT.uRegen.value,
       plasKleur: LICHT.uPlasKleur.value.clone(),
       inkt: LICHT.uInktKleur.value.clone(),
@@ -998,6 +1035,8 @@ function kleur(naam, licht, meteen = false) {
 }
 
 // Eén heldere schakelaar voor deze ene Klare Lijn-stijl: Nacht of Dag.
+// `stripSfeer`: de sfeer Strip is gekozen; elke stemming krijgt dan haar variant in drie inkten (stemmingen.js).
+let stripSfeer = false;
 function zetTijd(tijd, meteen = false) {
   if (tijd === 'dag') kleur('klareDag', 'dag', meteen);
   else kleur('bunker', 'nacht', meteen);
@@ -1085,6 +1124,27 @@ function wolkBeeld(st, soort = 0, nacht = false) {
   t.anisotropy = 8;
   wolkCache.set(sleutel, t);
   return t;
+}
+
+// De volle maan van de sfeer Strip: een bleke schijf met een zachte hof en een paar vlekken.
+let maanSikkel = null, maanVol = null;
+function volleMaanBeeld() {
+  if (maanVol) return maanVol;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const hof = g.createRadialGradient(128, 128, 70, 128, 128, 126);
+  hof.addColorStop(0, 'rgba(214, 222, 170, 0.30)');
+  hof.addColorStop(1, 'rgba(214, 222, 170, 0)');
+  g.fillStyle = hof;
+  g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#dcdfae';
+  g.beginPath(); g.arc(128, 128, 74, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(150, 170, 140, 0.20)';
+  for (const [x, y, rr] of [[104, 108, 20], [146, 140, 26], [150, 96, 12], [112, 156, 13]]) { g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill(); }
+  maanVol = new THREE.CanvasTexture(c);
+  maanVol.colorSpace = THREE.SRGBColorSpace;
+  return maanVol;
 }
 
 // De maansikkel met rustige, subtiele zilverblauwe hof (zoals op de referentieplaat, niet overdreven).
@@ -2153,6 +2213,8 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
       w.visible = true;
     });
   }
+  // Strip heeft een effen lucht zonder wolken.
+  if (stripSfeer) for (const w of wolken) w.visible = false;
 
   // 4. Camera-standpunt (met schone buitenboog tussen 16:00 en 20:30) + subtiele muis-parallax
   if (seg === 1) {
@@ -2433,7 +2495,8 @@ async function begin() {
   }
 
   // De maansikkel met rustige zilverblauwe hof
-  maan = new THREE.Sprite(new THREE.SpriteMaterial({ map: maanBeeld(), depthWrite: false, fog: false }));
+  maanSikkel = maanBeeld();
+  maan = new THREE.Sprite(new THREE.SpriteMaterial({ map: maanSikkel, depthWrite: false, fog: false }));
   maan.position.set(420, 260, -980);
   maan.scale.set(175, 175, 1);
   maan.visible = false;
@@ -2444,12 +2507,20 @@ async function begin() {
   scene.add(vogels.group);
 
   // Bereken de 4 daglichtstaten één keer vooraf zodat scrollen altijd 60 fps blijft
-  dagStaten = [
+  const gewoneStaten = [
     kleurDoelStaat(STIJLEN.klareDag, STEMMINGEN.ochtend),
     kleurDoelStaat(STIJLEN.klareDag, STEMMINGEN.namiddag),
     kleurDoelStaat(STIJLEN.bunker, STEMMINGEN.schemer),
     kleurDoelStaat(STIJLEN.bunker, STEMMINGEN.nacht),
   ];
+  // Dezelfde vier tijdstippen in de sfeer Strip: het palet in drie inkten, van een bleke ochtend naar de nacht.
+  const stripStaten = [
+    kleurDoelStaat(STIJLEN.klareDag, stripStemming('ochtend')),
+    kleurDoelStaat(STIJLEN.klareDag, stripStemming('namiddag')),
+    kleurDoelStaat(STIJLEN.bunker, stripStemming('schemer')),
+    kleurDoelStaat(STIJLEN.bunker, stripStemming('nacht')),
+  ];
+  dagStaten = gewoneStaten;
 
   // Initiele stijl & startmodus
   slagMat.color.set(STIJLEN.klareDag.inkt);
@@ -2460,6 +2531,15 @@ async function begin() {
   const zetSfeer = (s) => {
     if (kaderEl) kaderEl.dataset.sfeer = s;
     for (const b of document.querySelectorAll('[data-sfeer]')) b.setAttribute('aria-pressed', String(b.dataset.sfeer === s));
+    // Strip is meer dan een laag over het beeld: elk tijdstip krijgt zijn palet in drie inkten, een volle maan
+    // in plaats van de sikkel, en geen wolken.
+    if ((s === 'strip') === stripSfeer) return;
+    stripSfeer = s === 'strip';
+    dagStaten = stripSfeer ? stripStaten : gewoneStaten;
+    if (maan) { maan.material.map = stripSfeer ? volleMaanBeeld() : maanSikkel; maan.scale.setScalar(stripSfeer ? 300 : 175); }
+    laatsteWolkNacht = null;
+    if (modus === 'vrij') zetTijd(lichtNaam === 'dag' ? 'dag' : 'nacht', true);
+    else pasDagScrollToe(scrollU, true);
   };
   for (const k of document.querySelectorAll('[data-sfeer]')) k.addEventListener('click', () => zetSfeer(k.dataset.sfeer));
   if (vraag.has('sfeer')) zetSfeer(vraag.get('sfeer'));
