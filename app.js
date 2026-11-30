@@ -2197,14 +2197,18 @@ const PAD_DOEL = new THREE.CatmullRomCurve3([
 // breedte in meters); nokken en kruinen vallen eroverheen. Geen laag over het beeld.
 const V = (p) => new THREE.Vector3(...p);
 const SHOTS = [
-  { oog: [V([-36, 12.5, 50]), V([-25, 6.8, 40])], doel: [V([-4, 11.0, 14]), V([-5.5, 10.0, 16])], hoek: [30, 28], porsche: [0.10, 0.26], kop: 0,
-    tekst: { regels: ['Digitale ideeën,', 'zorgvuldig gebouwd.'], plek: [31, 21.5, -28], breed: 50 } },
+  // Proef 'belettering': overdag staat de zin als wegbelettering op de klinkers van de kruising (het model heeft
+  // bijna geen blinde gevel: elke muur en elk dakvlak van enige maat heeft ramen of een dakkapel), 's nachts als
+  // lichtreclame op het dak van het lage pand naast de voordeur van Monastic. Shot 2 en 3 zijn nog die van de
+  // proef 'film' (letters achter de daken).
+  { oog: [V([-22, 27, 41]), V([-20, 21, 38.5])], doel: [V([-13.5, 0, 27.5]), V([-13, 0, 26.8])], hoek: [32, 32], porsche: [0.10, 0.20], kop: 0,
+    tekst: { soort: 'straat', regels: ['Digitale ideeën,', 'zorgvuldig gebouwd.'], plek: [-13.5, 0.16, 27.4], breed: 15, naar: [0.55, -0.83] } },
   { oog: [V([-16, 1.2, 36]), V([-11, 1.4, 33])], doel: [V([-1, 7.0, 17]), V([-1, 7.0, 17])], hoek: [30, 30], porsche: [0.50, 0.66], kop: 0,
     tekst: { regels: ['Websites die', 'rustig overtuigen.'], plek: [21.0, 15.2, -14.8], breed: 15 } },
   { oog: [V([11.2, 2.3, 17.6]), V([13.4, 2.6, 15.6])], doel: [V([16.9, 5.6, 7.1]), V([17.0, 6.2, 7.0])], hoek: [34, 30], porsche: [1, 1], kop: 0,
     tekst: { regels: ['AI die echt', 'iets oplost.'], plek: [33.7, 16.0, -61.1], breed: 22 } },
-  { oog: [V([22.5, 1.95, 6.0]), V([23.4, 4.6, 7.0])], doel: [V([9.4, 2.0, -2.15]), V([8.0, 5.2, -4.5])], hoek: [36, 34], porsche: [1, 1], kop: 0,
-    tekst: { regels: ['Ruimte om een', 'verhaal te beleven.'], plek: [-8.3, 12.4, -27.2], breed: 19 } },
+  { oog: [V([22.5, 1.95, 6.0]), V([20.2, 3.9, 4.4])], doel: [V([9.0, 3.6, -3.2]), V([8.0, 6.0, -4.6])], hoek: [36, 33], porsche: [1, 1], kop: 0,
+    tekst: { soort: 'neon', regels: ['Ruimte om een', 'verhaal te beleven.'], plek: [7.6, 7.95, -5.5], breed: 5.6, naar: [0.547, 0.837] } },
 ];
 const titels = [];
 const titelDag = new THREE.Color(), titelNacht = new THREE.Color();
@@ -2219,14 +2223,39 @@ function bouwTitel(shot) {
   const b = Math.max(...regels.map((t) => g.measureText(t).width));
   c.width = Math.ceil(b + 80); c.height = Math.ceil(regels.length * maat * 1.08 + 90);
   g.font = letter; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#ffffff';
-  regels.forEach((t, i) => g.fillText(t, c.width / 2, 40 + maat * 0.86 + i * maat * 1.08));
+  const soort = shot.tekst.soort || 'lucht';
+  const schrijf = (hoe) => regels.forEach((t, i) => g[hoe](t, c.width / 2, 40 + maat * 0.86 + i * maat * 1.08));
+  if (soort === 'neon') {
+    // Lichtreclame: de letters als buis (alleen de omtrek), oranje met een gloed, op twee dunne rails.
+    g.fillStyle = '#0a1d26';
+    for (let i = 0; i < regels.length; i++) g.fillRect(30, 40 + maat * 0.86 + i * maat * 1.08 + 14, c.width - 60, 7);
+    g.lineJoin = 'round'; g.strokeStyle = '#f3a83c'; g.shadowColor = '#f3a83c';
+    g.lineWidth = 9; g.shadowBlur = 46; schrijf('strokeText'); schrijf('strokeText');
+    g.shadowBlur = 0; g.lineWidth = 4; g.strokeStyle = '#ffe9b0'; schrijf('strokeText');
+  } else if (soort === 'straat') {
+    // Wegbelettering: witte wegenverf die hier en daar is weggesleten.
+    schrijf('fillText');
+    g.globalCompositeOperation = 'destination-out';
+    let zaad = 5; const kans = () => (zaad = (zaad * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 2600; i++) { g.globalAlpha = 0.35 + 0.5 * kans(); g.fillRect(kans() * c.width, kans() * c.height, 3 + kans() * 16, 2 + kans() * 5); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  } else schrijf('fillText');
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breed, breed * c.height / c.width),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
   mesh.position.set(...plek);
+  mesh.userData.soort = soort;
   const oog = shot.oog[0].clone().lerp(shot.oog[1], 0.5);
-  mesh.rotation.y = Math.atan2(oog.x - plek[0], oog.z - plek[2]);
+  if (soort === 'straat') {
+    // Plat op de weg; de bovenkant van de letters wijst van de camera af (`naar`, in het grondvlak).
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.y = Math.atan2(-shot.tekst.naar[0], -shot.tekst.naar[1]);
+    mesh.material.polygonOffset = true; mesh.material.polygonOffsetFactor = -4; mesh.material.polygonOffsetUnits = -4;
+  } else if (soort === 'neon') {
+    mesh.rotation.y = Math.atan2(shot.tekst.naar[0], shot.tekst.naar[1]);      // haaks op de gevel eronder
+  } else mesh.rotation.y = Math.atan2(oog.x - plek[0], oog.z - plek[2]);
   mesh.visible = false;
   mesh.renderOrder = 5;
   return mesh;
@@ -2397,7 +2426,9 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
     if (!t.visible) continue;
     const op = smooth01((sf - 0.03) / 0.2);
     t.material.opacity = op;
-    t.material.color.lerpColors(titelDag, titelNacht, smooth01((LICHT.uNacht.value - 0.25) / 0.4));
+    if (t.userData.soort === 'neon') t.material.color.setRGB(1, 1, 1);
+    else if (t.userData.soort === 'straat') t.material.color.copy(titelNacht);
+    else t.material.color.lerpColors(titelDag, titelNacht, smooth01((LICHT.uNacht.value - 0.25) / 0.4));
   }
   camera.updateProjectionMatrix();
 
