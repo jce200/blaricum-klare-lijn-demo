@@ -596,6 +596,9 @@ const rompShader = (vakken, palet, id) => new THREE.ShaderMaterial({
       int s = int(vVak.x + 0.5);
       float rand = uKlare > 0.5 ? 0.12 : (-0.12 + 0.16 * klRuis(vP * 1.7));
       bool licht = vVak.y > 0.5 && dot(n, uZon) > rand && !klSlag(vP, n, 0.32);
+      // Strip: een kruin is één toon. Met een zonkant en een schaduwkant is hij een belichte bol (overdag harde
+      // schuine vlakken); alleen de onderste plukken (toon 0 in het model) blijven donker, als getekende onderkant.
+      if (uStrip > 0.5 && (s == ${id.blad_a} || s == ${id.blad_b} || s == ${id.blad_c})) licht = vVak.y > 0.5;
       vec3 k = palet[s * 2 + (licht ? 0 : 1)];
 
       // Zuivere Ligne Claire Porsche-lak (zoals de rode Porsche op het voorbeeld!):
