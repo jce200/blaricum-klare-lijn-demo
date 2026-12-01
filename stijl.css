@@ -344,4 +344,8 @@ body.ochtend.klaar .opkomst { opacity: calc(0.62 * var(--titel, 1)); }
 body.gestart .opkomst { transition: none; }
 body.ochtend .openingstitel { text-shadow: none; }
 html.theodosia .openingstitel { gap: 0; }
-html.theodosia .openingstitel .plaats { font: 400 clamp(70px, 14vw, 210px)/1.25 "theodosia-condensed", "Fraunces", serif; letter-spacing: 0; }
+html.theodosia .openingstitel .plaats { font: 400 clamp(52px, 13.2vw, 210px)/1.25 "theodosia-condensed", "Fraunces", serif; letter-spacing: 0; }
+
+/* Theodosia Condensed, het webfont dat de eigenaar aanleverde (Adobe Fonts-licentie van de eigenaar; voorlopig
+   zelf gehost, later via de insluitcode van Adobe). Alleen voor de openingstitel. */
+@font-face { font-family: "theodosia-condensed"; src: url("letters/theodosia-condensed.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
