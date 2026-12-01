@@ -2271,16 +2271,13 @@ const FIGUREN = [
   // `pas`: de meters van één cyclus. Een cel is ruimer dan het figuur: 1,73 m hoog voor een vrouw van 1,70 m.
   { beeld: 'figuren/dame-loop.webp', plek: [-31.1, 0.105, 36.85], hoog: 1.73, draai: -28,
     loop: { kolommen: 6, rijen: 3, n: 18, van: 0.585, tot: 0.675, cycli: 1, pas: 1.3 } },
-  // De krantenlezer op het terras van Chapeau: op de stoel aan de westkant van de eerste tafel, met zijn gezicht
-  // naar de straat. De camera van het slotbeeld staat op de stoep en kijkt over de heg: die dekt zijn benen af
-  // (de tekening hield op bij de knieën; de bijgetekende onderbenen zijn zo niet meer te zien). Het vlak staat
-  // op de voorrand van de zitting, zodat de stoel achter hem ligt. `spiegel`: hij kijkt in de tekening naar
-  // rechts; gespiegeld kijkt hij naar het zuiden, waar de dame oversteekt. `advertentie`: het lege vak op de
-  // krant (in beeldpunten van het gespiegelde beeld), waar het woordmerk komt.
-  // `wind`: de hoeken van de krant en één lok haar.
-  { beeld: 'figuren/krantenlezer.png', plek: [-33.70, 0.15, 20.91], hoog: 1.39, draai: 83, vlek: false, spiegel: true, meedraaien: true,
-    advertentie: { x: 384, y: 753, b: 117, h: 150, hoek: 0.10 },
-    wind: [[0.06, 0.69, 0.07, 0.05, 0.006, 2.2], [0.94, 0.69, 0.07, 0.05, 0.006, 2.7], [0.44, 0.975, 0.05, 0.022, 0.007, 3.3]] },
+  // De man met de espresso op het terras van Chapeau, aan de tafel onder de open parasol. De eigenaar wilde hem
+  // kort en van opzij zien, zittend, met een kleine beweging: hij neemt een slok en zet het kopje terug. Het
+  // beeld is een vel van 32 standen uit een video die de eigenaar liet maken; man, stoel en tafel zitten er
+  // samen in, dus het getekende stel van die tafel blijft weg (TERRAS_FIGUURTAFEL). `klok`: de slok loopt op de
+  // klok (`duur` seconden) met daarna `rust` seconden stilzitten. Hij draait met de camera mee.
+  { beeld: 'figuren/espresso.webp', plek: [-35.1, -0.03, 21.65], hoog: 1.489, draai: 60, vlek: false, meedraaien: true,
+    loop: { kolommen: 8, rijen: 4, n: 32, klok: true, duur: 4, rust: 2.2 } },
 ];
 // ---- Het ochtendverhaal (de eigenaar, 1 december): één doorlopend shot langs een paar alledaagse dingen op een
 // ochtend in Blaricum. Bovenaanzicht van het zebrapad in de Torenlaan (bij Moeke), zakken naar de klinkers, de
@@ -2332,8 +2329,8 @@ const OCHTEND_CAMERA = [
   // heg, en de camera trekt meteen door de straat in (daar komt het paard-en-wagen).
   { u: 0.645, oog: [-34.3, 1.35, 42.6], doel: [-31.1, 1.0, 36.85], op: [0, 1, 0], hoek: 42, rol: -4 },
   { u: 0.73, oog: [-33.6, 1.5, 34.0], doel: [-32.6, 1.2, 25.0], op: [0, 1, 0], hoek: 36, rol: 0 },
-  { u: 0.81, oog: [-30.5, 1.35, 24.6], doel: [-33.5, 1.1, 21.1], op: [0, 1, 0], hoek: 32, rol: 0 },
-  { u: 0.89, oog: [-30.15, 1.27, 21.5], doel: [-33.7, 1.17, 20.98], op: [0, 1, 0], hoek: 27, rol: 0 },
+  { u: 0.81, oog: [-31.4, 1.45, 25.3], doel: [-35.1, 0.95, 21.65], op: [0, 1, 0], hoek: 30, rol: 0 },
+  { u: 0.88, oog: [-30.4, 1.45, 22.9], doel: [-35.1, 0.95, 21.65], op: [0, 1, 0], hoek: 28, rol: 0 },
   { u: 1.00, oog: [-29.0, 1.5, 17.0], doel: [-28.6, 1.3, 5.0], op: [0, 1, 0], hoek: 36, rol: 0 },
 ];
 const OCHTEND_OOG = new THREE.CatmullRomCurve3(OCHTEND_CAMERA.map((k) => new THREE.Vector3(...k.oog)), false, 'catmullrom', 0.5);
@@ -2476,6 +2473,8 @@ function zonderTerrasmeubels(vPos, vVak, id) {
 // Het nieuwe terras: alle tafels en stoelen als drie samengevoegde vormen (staal, zitting, blad), elk in twee tonen
 // naar de zon, met een inktrand eromheen (dezelfde vorm iets groter, alleen de achterkant) en het vlechtwerk als
 // een paar lijnen op de zitting. In Strip in de drie inkten, anders in staal, riet en marmer.
+// In het ochtendverhaal zit aan deze tafel de man met de espresso; zijn tekening brengt stoel en tafel zelf mee.
+const TERRAS_FIGUURTAFEL = OCHTEND ? 10 : -1;
 function bouwTerras() {
   const groep = new THREE.Group();
   const delen = { staal: [], zitting: [], blad: [] };
@@ -2494,6 +2493,7 @@ function bouwTerras() {
   const schijf = (soort, r0, r1, h, y, matrix) => { const g = new THREE.CylinderGeometry(r0, r1, h, 30, 1); g.translate(0, y, 0); voeg(soort, g, matrix); };
 
   TERRAS_TAFELS.forEach(([x, z], i) => {
+    if (i === TERRAS_FIGUURTAFEL) return;
     M.makeTranslation(x, terrasVloer(i), z);
     schijf('blad', 0.40, 0.40, 0.028, 0.736, M);                    // het blad, bovenkant op 75 cm
     ring('staal', 0.40, 0.012, 0.724, M);                           // de rand
@@ -2501,6 +2501,7 @@ function bouwTerras() {
     schijf('staal', 0.06, 0.23, 0.035, 0.022, M);                   // de voet
   });
   TERRAS_STOELEN.forEach(([x, z, draai], i) => {
+    if (Math.floor(i / 3) === TERRAS_FIGUURTAFEL) return;
     M.compose(new THREE.Vector3(x, terrasVloer(Math.floor(i / 3)), z), Q.clone().setFromAxisAngle(op, draai * Math.PI / 180), new THREE.Vector3(1, 1, 1));
     const m = M.clone();
     schijf('zitting', 0.185, 0.185, 0.02, 0.462, m);                // de zitting; de voorkant is +z, naar de tafel
@@ -3009,6 +3010,9 @@ async function begin() {
     vlek.position.set(f.plek[0] + 0.12, f.plek[1] + 0.02, f.plek[2] + 0.1);
     if (f.vlek !== false) scene.add(vlek);
     if (L) {
+      const zetStand = (k) => tex.offset.set((k % L.kolommen) / L.kolommen, 1 - (Math.floor(k / L.kolommen) + 1) / L.rijen);
+      zetStand(0);
+      if (L.klok) { windFiguren.push((sec) => { const t = sec % (L.duur + L.rust); zetStand(t < L.duur ? Math.min(L.n - 1, Math.floor(t / L.duur * L.n)) : 0); }); continue; }
       const hoek = f.draai * Math.PI / 180, rx = Math.cos(hoek), rz = -Math.sin(hoek), weg = L.cycli * L.pas;
       const stap = (u) => {
         const p = Math.max(0, Math.min(1, (u - L.van) / (L.tot - L.van)));
@@ -3023,7 +3027,7 @@ async function begin() {
   }
 
   scene.add(bouwTerras());
-  if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); const kopje = bouwKopje(); scene.add(kopje); windFiguren.push(kopje.userData.zet); }
+  if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); }
 
   // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
   try { HK.data = await laad('hoogte.bin', Uint8Array); } catch (fout) { console.warn('Geen hoogtekaart: de camera wordt niet tegengehouden.'); }
