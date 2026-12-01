@@ -2325,11 +2325,14 @@ const OCHTEND_CAMERA = [
   { u: 0.25, oog: [-69.45, 0.09, 71.35], doel: [-53.9, 1.5, 60.0], op: [0, 1, 0], hoek: 40, rol: 0 },
   { u: 0.33, oog: [-64.8, 1.2, 68.1], doel: [-50, 1.0, 57.0], op: [0, 1, 0], hoek: 36, rol: 0 },
   { u: 0.50, oog: [-49.6, 1.5, 56.7], doel: [-36, 0.9, 46.6], op: [0, 1, 0], hoek: 34, rol: 0 },
-  { u: 0.645, oog: [-34.08, 1.2, 41.65], doel: [-31.1, 1.1, 36.85], op: [0, 1, 0], hoek: 32, rol: -7 },
-  { u: 0.72, oog: [-33.6, 0.7, 39.6], doel: [-31.1, 1.15, 36.85], op: [0, 1, 0], hoek: 30, rol: -12 },
-  { u: 0.81, oog: [-31.6, 1.4, 32.5], doel: [-31.6, 1.1, 24.0], op: [0, 1, 0], hoek: 32, rol: 0 },
-  { u: 0.91, oog: [-30.3, 1.3, 24.6], doel: [-33.3, 1.05, 21.2], op: [0, 1, 0], hoek: 34, rol: 0 },
-  { u: 1.00, oog: [-30.15, 1.27, 21.3], doel: [-33.7, 1.17, 20.98], op: [0, 1, 0], hoek: 24, rol: 0 },
+  // De stilstaande figuren staan kort in beeld (de eigenaar: anders staat alles te lang stil). De dame wijd en
+  // in het voorbijgaan, zonder close-up; de krantenlezer komt recht van voren in beeld, vanaf de stoep voor de
+  // heg, en de camera trekt meteen door de straat in (daar komt het paard-en-wagen).
+  { u: 0.645, oog: [-34.3, 1.35, 42.6], doel: [-31.1, 1.0, 36.85], op: [0, 1, 0], hoek: 42, rol: -4 },
+  { u: 0.73, oog: [-33.6, 1.5, 34.0], doel: [-32.6, 1.2, 25.0], op: [0, 1, 0], hoek: 36, rol: 0 },
+  { u: 0.81, oog: [-30.5, 1.35, 24.6], doel: [-33.5, 1.1, 21.1], op: [0, 1, 0], hoek: 32, rol: 0 },
+  { u: 0.89, oog: [-30.15, 1.27, 21.5], doel: [-33.7, 1.17, 20.98], op: [0, 1, 0], hoek: 27, rol: 0 },
+  { u: 1.00, oog: [-29.0, 1.5, 17.0], doel: [-28.6, 1.3, 5.0], op: [0, 1, 0], hoek: 36, rol: 0 },
 ];
 const OCHTEND_OOG = new THREE.CatmullRomCurve3(OCHTEND_CAMERA.map((k) => new THREE.Vector3(...k.oog)), false, 'catmullrom', 0.5);
 const OCHTEND_DOEL = new THREE.CatmullRomCurve3(OCHTEND_CAMERA.map((k) => new THREE.Vector3(...k.doel)), false, 'catmullrom', 0.5);
@@ -2967,12 +2970,12 @@ async function begin() {
     fig.position.set(f.plek[0], f.plek[1] + f.hoog / 2, f.plek[2]);
     fig.rotation.y = f.draai * Math.PI / 180;
     // `meedraaien`: een vlakke tekening die je schuin ziet wordt een streep (de krantenlezer, toen de camera
-    // langs de heg kwam). Hij draait daarom tot veertig graden met de camera mee, om zijn eigen as.
+    // langs de heg kwam). Hij draait daarom tot bijna tachtig graden met de camera mee, om zijn eigen as.
     if (f.meedraaien) fig.onBeforeRender = (r_, s_, cam) => {
       const basis = f.draai * Math.PI / 180;
       let d = Math.atan2(cam.position.x - fig.position.x, cam.position.z - fig.position.z) - basis;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      const naar = basis + Math.max(-0.7, Math.min(0.7, d));
+      const naar = basis + Math.max(-1.35, Math.min(1.35, d));
       if (fig.rotation.y !== naar) { fig.rotation.y = naar; fig.updateMatrixWorld(); }
     };
     scene.add(fig);
@@ -3257,6 +3260,9 @@ async function begin() {
   requestAnimationFrame(() => document.body.classList.add('klaar'));
   // Na het opkomen volgt het donker achter de titel het scrollen direct, zonder de trage overgang van het begin.
   setTimeout(() => document.body.classList.add('gestart'), isAfdruk ? 0 : 2400);
+  // De klok in de titel loopt: na een halve minuut in beeld verspringt 8:45 naar 8:46.
+  const minuutEl = document.getElementById('minuut');
+  if (minuutEl && !isAfdruk) setTimeout(() => { minuutEl.textContent = '46'; }, 30000);
   // De titel staat in Theodosia Condensed (Adobe Fonts, via de insluitcode in index.html). Die letter is een
   // haarlijn en moet ruim twee keer zo groot als Fraunces; de grote maat geldt daarom pas als hij geladen is.
   if (document.fonts) document.fonts.load('80px "theodosia-condensed"').then((l) => { if (l.length) document.documentElement.classList.add('theodosia'); }).catch(() => {});
