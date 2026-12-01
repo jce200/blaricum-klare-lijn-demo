@@ -11,6 +11,7 @@
 //   - de camera, de standpunten en de wissel van inkleuring en licht.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { STIJLEN } from './stijlen.js';
 import { STEMMINGEN, paletRij, zonRichting, hex, stripStemming } from './stemmingen.js';
 import { bouwIntercom, bouwBelHandCel, bouwBoekhandelBorden, bouwErfDetails, bouwDorpFiguren, bouwHalSchim, INTERCOM_POS, INTERCOM_NORMAAL } from './verhaal.js';
@@ -2479,6 +2480,67 @@ function bouwTerras() {
   TERRAS_TAFELS.forEach(([x, z], i) => { const m = new THREE.Mesh(vlekGeo, vlekMat); m.position.set(x + 0.15, terrasVloer(i) + 0.012, z + 0.1); m.scale.set(1, 1, 0.8); groep.add(m); });
   return groep;
 }
+// ---- Proef: een 3D-figuur in de stijl van de plaat, naast de getekende dame. Het model ("Indian Office Woman"
+// van Pixel_Monster, Sketchfab, CC BY 4.0) is niet onze dame: het gaat erom of een figuur met een skelet in
+// Strip overeind blijft. De fototexturen gaan eraf: elk onderdeel krijgt twee vlakke tonen naar het licht en een
+// inktrand. Van de textuur blijft alleen wat een tekenaar ook zou zetten: wenkbrauwen, wimpers en de iris als inkt.
+let proefVrouw = null;
+async function bouwProefVrouw() {
+  const gltf = await new GLTFLoader().loadAsync('figuren/vrouw-proef.glb');
+  const wortel = gltf.scene;
+  const zon = new THREE.DirectionalLight(0xffffff, Math.PI);       // alleen voor dit figuur: de rest van het dorp kent geen lampen
+  const TONEN = {     // onderdeel: [licht, schaduw] in de inkten van Strip
+    AvatarBody: ['#dfe0aa', '#86aa9c'], AvatarHead: ['#dfe0aa', '#86aa9c'], haircut: ['#2c5d66', '#0d2731'], outfit: ['#4f8480', '#1d4753'],
+    AvatarTeethLower: ['#dfe0aa', '#86aa9c'], AvatarTeethUpper: ['#dfe0aa', '#86aa9c'], glasses: ['#0a1d26', '#0a1d26'], AvatarEyelashes: ['#0a1d26', '#0a1d26'],
+  };
+  const randen = [];
+  wortel.traverse((o) => {
+    if (!o.isMesh) return;
+    const naam = o.material.name;
+    if (/Cornea/.test(naam)) { o.visible = false; return; }
+    const oog = /Eyeball/.test(naam);
+    const [licht, schaduw] = (TONEN[naam] || ['#dfe0aa', '#86aa9c']).map((h) => new THREE.Vector3(...hex(h)));
+    const mat = new THREE.MeshToonMaterial({ map: (oog || naam === 'AvatarHead') ? o.material.map : null, color: 0xffffff });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.klLicht = { value: licht }; sh.uniforms.klSchaduw = { value: schaduw }; sh.uniforms.klInkt = { value: new THREE.Vector3(...hex('#0a1d26')) };
+      sh.fragmentShader = sh.fragmentShader
+        .replace('void main() {', 'uniform vec3 klLicht, klSchaduw, klInkt;\nfloat klTex = 1.0;\nvoid main() {')
+        // wat de textuur zegt, onthouden we als helderheid; de kleur zelf doet niet meer mee
+        .replace('#include <map_fragment>', '#include <map_fragment>\n klTex = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(1.0);')
+        .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+          float klL = dot(outgoingLight, vec3(0.3, 0.59, 0.11));
+          vec3 klK = klL > 0.85 ? klLicht : klSchaduw;      // het toonmateriaal geeft 1,0 in het licht en 0,7 erbuiten
+          ${oog ? 'if (klTex < 0.20) klK = klInkt; else klK = klLicht;' : (naam === 'AvatarHead' ? 'if (klTex < 0.045) klK = klInkt;' : '')}
+          gl_FragColor = vec4(klK, 1.0);`);
+    };
+    o.material = mat;
+    o.frustumCulled = false;
+    if (!oog && o.isSkinnedMesh && naam !== 'AvatarEyelashes') randen.push(o);
+  });
+  // de inktrand: hetzelfde onderdeel nog eens, langs de normaal iets groter, alleen de achterkant
+  for (const o of randen) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x0a1d26, side: THREE.BackSide });
+    mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * 0.0035;'); };
+    const rand = new THREE.SkinnedMesh(o.geometry, mat);
+    rand.bind(o.skeleton, o.bindMatrix); rand.frustumCulled = false;
+    o.parent.add(rand);
+    rand.position.copy(o.position); rand.quaternion.copy(o.quaternion); rand.scale.copy(o.scale);
+  }
+  // Het model heeft een eigen maat (het stond ruim twee keer te groot): naar 1,68 m, gemeten aan het figuur zelf.
+  wortel.updateMatrixWorld(true);
+  const maat = new THREE.Box3();
+  wortel.traverse((o) => { if (o.isSkinnedMesh && o.visible) { o.computeBoundingBox(); maat.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld)); } });
+  const lang = maat.max.y - maat.min.y;
+  if (lang > 0.1) wortel.scale.setScalar(1.68 / lang);
+  console.info('proefvrouw: hoogte in het bestand', lang.toFixed(2), 'm');
+  wortel.position.set(-32.2, 0.0, 36.3);        // naast de getekende dame, op de rijbaan links van de vluchtheuvel
+  wortel.rotation.y = 49 * Math.PI / 180;
+  zon.position.copy(LICHT.uZon.value).multiplyScalar(50).add(wortel.position); zon.target = wortel;
+  const menger = new THREE.AnimationMixer(wortel);
+  if (gltf.animations.length) menger.clipAction(gltf.animations[0]).play();
+  menger.setTime(2.0);
+  return { groep: wortel, zon, zet(sec) { menger.setTime(2.0 + (sec % 17)); zon.position.copy(LICHT.uZon.value).multiplyScalar(50).add(wortel.position); } };
+}
 const windFiguren = [];
 const titels = [];
 const titelDag = new THREE.Color(), titelNacht = new THREE.Color();
@@ -2899,6 +2961,8 @@ async function begin() {
   }
 
   scene.add(bouwTerras());
+  try { proefVrouw = await bouwProefVrouw(); scene.add(proefVrouw.groep, proefVrouw.zon); windFiguren.push((sec) => proefVrouw.zet(sec)); }
+  catch (fout) { console.error('De proefvrouw kon niet geladen worden:', fout); }
   if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); scene.add(bouwKopje()); }
 
   // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
