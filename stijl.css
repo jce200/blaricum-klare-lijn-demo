@@ -318,3 +318,20 @@ body[data-modus="vrij"] .knip { display: none; }
 /* Het ochtendverhaal: geen bijschriften; alleen het beeld. De delen houden hun hoogte, want die is de scrollweg. */
 body.ochtend .zin { display: none; }
 body.ochtend .hoofdstuk { min-height: 260svh; }
+
+/* Het begin: het beeld komt op uit de inkt zodra het dorp getekend is, en in het ochtendverhaal staat er kort een
+   titel in ("Blaricum 8:45"), die iets later opkomt en met het eerste scrollen verdwijnt (app.js). */
+.opkomst { position: absolute; inset: 0; z-index: 5; background: #071318; opacity: 1; pointer-events: none; transition: opacity 1.8s ease 0.15s; }
+body.klaar .opkomst { opacity: 0; }
+.openingstitel {
+  position: absolute; left: 0; right: 0; top: 50%; z-index: 6; transform: translateY(-50%);
+  display: none; flex-direction: column; align-items: center; gap: 0.5em;
+  color: #f1efd6; text-align: center; pointer-events: none;
+  text-shadow: 0 1px 18px rgba(6, 18, 24, 0.75), 0 0 3px rgba(6, 18, 24, 0.6);
+}
+body.ochtend .openingstitel { display: flex; }
+.openingstitel span { opacity: 0; transform: translateY(8px); transition: opacity 1.6s ease, transform 1.6s ease; }
+.openingstitel .plaats { font: 400 clamp(40px, 7vw, 104px)/1 "Fraunces", Georgia, serif; letter-spacing: -0.02em; transition-delay: 1.1s; }
+.openingstitel .uur { font: 400 clamp(17px, 1.9vw, 30px)/1 "Fraunces", Georgia, serif; letter-spacing: 0.34em; text-indent: 0.34em; color: #f1efd6; transition-delay: 1.9s; }
+body.klaar .openingstitel span { opacity: 1; transform: none; }
+body.afdruk .opkomst, body.afdruk .openingstitel span { transition: none; }
