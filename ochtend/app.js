@@ -2829,7 +2829,7 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
   }
 
   // De openingstitel verdwijnt met het eerste scrollen.
-  if (titelEl) { const zicht = OCHTEND && modus === 'scroll' ? 1 - smooth01((u - 0.012) / 0.05) : 0; if (titelEl._z !== zicht) { titelEl._z = zicht; titelEl.style.opacity = zicht.toFixed(3); } }
+  if (titelEl) { const zicht = OCHTEND && modus === 'scroll' ? 1 - smooth01((u - 0.012) / 0.05) : 0; if (titelEl._z !== zicht) { titelEl._z = zicht; titelEl.style.opacity = zicht.toFixed(3); document.body.style.setProperty('--titel', zicht.toFixed(3)); } }
 
   // 7a. De zinnen: elke zin staat het sterkst als zijn deel midden in het venster staat en vervaagt daarbuiten.
   const vh = window.innerHeight;
@@ -3255,6 +3255,11 @@ async function begin() {
   // Het beeld komt op uit de inkt; in het ochtendverhaal staat er kort een titel in (stijl.css).
   if (isAfdruk) document.body.classList.add('afdruk');
   requestAnimationFrame(() => document.body.classList.add('klaar'));
+  // Na het opkomen volgt het donker achter de titel het scrollen direct, zonder de trage overgang van het begin.
+  setTimeout(() => document.body.classList.add('gestart'), isAfdruk ? 0 : 2400);
+  // De titel staat in Theodosia Condensed (Adobe Fonts, via de insluitcode in index.html). Die letter is een
+  // haarlijn en moet ruim twee keer zo groot als Fraunces; de grote maat geldt daarom pas als hij geladen is.
+  if (document.fonts) document.fonts.load('80px "theodosia-condensed"').then((l) => { if (l.length) document.documentElement.classList.add('theodosia'); }).catch(() => {});
   const renderNu = () => {
     if (SLAG) slagKaart();
     if (modus === 'vrij') stuur.update();
