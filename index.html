@@ -51,6 +51,46 @@
   <!-- Het scrollverhaal: vier zinnen, groot en midden in het beeld, zonder kader. De zinnen zijn letterlijk die van
        monastic.nl (kop van de homepage en de titels van de drie diensten); ze gaan over het werk, niet over wat er
        op dat moment in beeld is. Geen tijdstippen. -->
+  <!-- De beeldvullende versie (body.vol): de teksten van monastic.nl als bladopmaak over het beeld. Elk blok
+       staat een stuk van het scrollen in beeld (data-van en data-tot, 0..1); app.js zet de zichtbaarheid. -->
+  <div class="vol-laag" id="vol-laag">
+    <a class="vol-cta" href="mailto:hi@monastic.nl">Bespreek een idee</a>
+    <div class="vol-voet"><span id="vol-teller"></span><span>Meentweg 1-a · Blaricum</span></div>
+    <section class="vol-blok links" data-van="0.055" data-tot="0.175">
+      <p class="vol-label">Monastic · Blaricum</p>
+      <h1>Digitale ideeën, zorgvuldig gebouwd.</h1>
+      <p class="vol-tekst">Websites, AI-toepassingen en interactieve 3D, gemaakt in Blaricum.</p>
+    </section>
+    <section class="vol-blok rechts boven" data-van="0.235" data-tot="0.42">
+      <h2 class="groot">Eén studio.<br>Drie disciplines.</h2>
+    </section>
+    <section class="vol-blok rechts" data-van="0.47" data-tot="0.575">
+      <p class="vol-label"><b>01</b> Websites</p>
+      <h2>Websites</h2>
+      <p class="vol-tekst">Heldere, onderscheidende websites die inhoud en techniek samenbrengen. Van structuur en ontwerp tot ontwikkeling, lancering en verdere groei.</p>
+    </section>
+    <section class="vol-blok links" data-van="0.615" data-tot="0.735">
+      <p class="vol-label"><b>02</b> AI &amp; automatisering</p>
+      <h2>AI &amp; automatisering</h2>
+      <p class="vol-tekst">Praktische AI-toepassingen voor kennis, content en terugkerend werk. Klein beginnen, kritisch testen en pas uitbreiden wanneer het werkelijk waarde toevoegt.</p>
+    </section>
+    <section class="vol-blok links" data-van="0.795" data-tot="0.905">
+      <p class="vol-label"><b>03</b> 3D &amp; interactief</p>
+      <h2>3D &amp; interactief</h2>
+      <p class="vol-tekst">3D-modellen, visualisaties en interactieve webervaringen voor gebouwen, gebieden, producten en ideeën die zich niet goed in een plat beeld laten vangen.</p>
+    </section>
+    <section class="vol-blok links slot" data-van="0.95" data-tot="1">
+      <p class="vol-label">Meentweg 1-a · 1261 XR Blaricum</p>
+      <h2>Een website, AI-idee of 3D-project in gedachten?</h2>
+      <p class="vol-knoppen">
+        <a class="vol-knop" href="mailto:hi@monastic.nl">Bespreek een idee</a>
+        <a class="vol-link" href="https://monastic.nl/websites/">Websites</a>
+        <a class="vol-link" href="https://monastic.nl/wordpress/">WordPress</a>
+      </p>
+      <p class="vol-tekst klein">hi@monastic.nl</p>
+    </section>
+  </div>
+
   <main class="dag-spoor" id="dag-spoor">
     <section class="hoofdstuk" id="deel-1" data-stap="0">
       <div class="zin">
