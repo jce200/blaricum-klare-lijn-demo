@@ -335,3 +335,13 @@ body.ochtend .openingstitel { display: flex; }
 .openingstitel .uur { font: 400 clamp(17px, 1.9vw, 30px)/1 "Fraunces", Georgia, serif; letter-spacing: 0.34em; text-indent: 0.34em; color: #f1efd6; transition-delay: 1.9s; }
 body.klaar .openingstitel span { opacity: 1; transform: none; }
 body.afdruk .opkomst, body.afdruk .openingstitel span { transition: none; }
+
+/* De openingstitel van het ochtendverhaal (keuze van de eigenaar, variant A): het dorp blijft donker zolang de
+   titel er staat en komt op met het eerste scrollen (--titel loopt van 1 naar 0, app.js). "Blaricum" staat in
+   Theodosia Condensed, een haarlijn-schrijfletter; het uur blijft in Fraunces, want de cijfers van Theodosia zijn
+   klein niet te lezen. Zonder Theodosia (niet geladen) blijft de titel in Fraunces op de oude maat. */
+body.ochtend.klaar .opkomst { opacity: calc(0.62 * var(--titel, 1)); }
+body.gestart .opkomst { transition: none; }
+body.ochtend .openingstitel { text-shadow: none; }
+html.theodosia .openingstitel { gap: 0; }
+html.theodosia .openingstitel .plaats { font: 400 clamp(70px, 14vw, 210px)/1.25 "theodosia-condensed", "Fraunces", serif; letter-spacing: 0; }
