@@ -349,3 +349,9 @@ html.theodosia .openingstitel .plaats { font: 400 clamp(52px, 13.2vw, 210px)/1.2
 /* Theodosia Condensed, het webfont dat de eigenaar aanleverde (Adobe Fonts-licentie van de eigenaar; voorlopig
    zelf gehost, later via de insluitcode van Adobe). Alleen voor de openingstitel. */
 @font-face { font-family: "theodosia-condensed"; src: url("../letters/theodosia-condensed.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+
+/* De dubbele punt van de tijd knippert als op een klok: een seconde aan, een seconde uit. */
+.openingstitel .uur i, .openingstitel .uur b { font: inherit; }
+.openingstitel .punt { animation: klokpunt 2s steps(1, end) infinite; }
+@keyframes klokpunt { 0% { opacity: 1; } 50% { opacity: 0; } }
+body.afdruk .openingstitel .punt { animation: none; }
