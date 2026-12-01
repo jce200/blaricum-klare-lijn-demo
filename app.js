@@ -17,6 +17,9 @@ import { bouwIntercom, bouwBelHandCel, bouwBoekhandelBorden, bouwErfDetails, bou
 
 const vraag = new URLSearchParams(location.search);
 const getal = (naam, anders) => (vraag.has(naam) ? Number(vraag.get(naam)) : anders);
+// Waar het model staat. Een proef in een submap van de demo (bijvoorbeeld /ochtend/) deelt het model van de
+// hoofdpagina (140 MB) en zegt dat met data-model op <html>.
+const MODELMAP = document.documentElement.dataset.model || 'model/';
 const doek = document.getElementById('doek');
 const melding = document.getElementById('melding');
 
@@ -67,7 +70,7 @@ if (vraag.has('oog')) {
 const zet = (kleur, h) => kleur.setRGB(...hex(h), THREE.LinearSRGBColorSpace);
 
 const laad = async (naam, Soort) => {
-  const r = await fetch('model/' + naam);
+  const r = await fetch(MODELMAP + naam);
   if (!r.ok) throw new Error(naam + ' niet gevonden');
   return new Soort(await r.arrayBuffer());
 };
@@ -2715,7 +2718,7 @@ async function begin() {
   STANDEN.plein = { oog: [-34.8, 3.85, 3.6], doel: [-24.2, 1.55, -7.8], hoek: 38 };
   STANDEN.erf = { oog: [21.8, 2.65, 3.1], doel: [11.2, 2.1, -0.8], hoek: 39 };
 
-  const model = await (await fetch('model/model.json')).json();
+  const model = await (await fetch(MODELMAP + 'model.json')).json();
   vakNamen = model.slots;
   const id = Object.fromEntries(vakNamen.map((naam, i) => [naam, i]));
   const [vPos, vVak, rPosRaw, rNorRaw, rVakRaw, lPosRaw, lNRaw, lEigRaw] = await Promise.all([
@@ -2945,7 +2948,8 @@ async function begin() {
     else pasDagScrollToe(scrollU, true);
   };
   for (const k of document.querySelectorAll('[data-sfeer]')) k.addEventListener('click', () => zetSfeer(k.dataset.sfeer));
-  if (vraag.has('sfeer')) zetSfeer(vraag.get('sfeer'));
+  // De sfeer uit de adresbalk, of anders die de pagina zelf vraagt (data-sfeer op <html>).
+  if (vraag.has('sfeer') || document.documentElement.dataset.sfeer) zetSfeer(vraag.get('sfeer') || document.documentElement.dataset.sfeer);
 
   // Klokknoppen & scroll-hint
   klokKnoppen.forEach((btn) => btn.addEventListener('click', () => scrolNaarStap(Number(btn.dataset.stap))));
