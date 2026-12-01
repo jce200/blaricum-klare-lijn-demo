@@ -1,0 +1,320 @@
+/* Eén dag in Blaricum — rustige, scroll-gestuurde Klare Lijn-presentatie zonder poppetjes. */
+@font-face { font-family: "Futura PT"; font-weight: 300; src: url("../letters/futura-pt-300.woff2") format("woff2"); font-display: swap; }
+/* De zinnen van het scrollverhaal: Fraunces (SIL Open Font License), door de eigenaar gekozen uit zes proeven
+   omdat Futura er "te saai" voor was: een zachte schreefletter die bij de getekende plaat past. */
+@font-face { font-family: "Fraunces"; font-weight: 400; src: url("../letters/fraunces-400.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Futura PT"; font-weight: 400; src: url("../letters/futura-pt-400.woff2") format("woff2"); font-display: swap; }
+
+:root {
+  --papier: #f6f2e7;
+  --inkt: #14110f;
+  --zacht: #6b655c;
+  --letter: "Futura PT", "Jost", "Century Gothic", sans-serif;
+  --balk-h: 54px;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+html, body { margin: 0; min-height: 100%; overflow-x: clip; }
+body {
+  background: var(--papier);
+  color: var(--inkt);
+  font: 400 16px/1.45 var(--letter);
+}
+body[data-modus="vrij"] {
+  height: 100svh;
+  overflow: hidden;
+}
+
+/* Vaste, minimalistische bovenbalk */
+.balk {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--balk-h);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 0 20px;
+  background: var(--papier);
+}
+.merk-link { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
+.merk { height: 15px; width: auto; filter: invert(1); display: block; }
+
+.klok {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+body[data-modus="vrij"] .klok { display: none; }
+.klok button {
+  appearance: none;
+  font: 400 13.5px/1 var(--letter);
+  letter-spacing: 0.08em;
+  color: var(--zacht);
+  background: transparent;
+  border: 1.5px solid transparent;
+  padding: 6px 10px 7px;
+  cursor: pointer;
+  transition: color 140ms, background-color 140ms, border-color 140ms;
+}
+.klok button:hover { color: var(--inkt); border-color: rgba(20, 17, 15, 0.35); }
+.klok button[aria-current="step"] {
+  background: var(--inkt);
+  color: var(--papier);
+  border-color: var(--inkt);
+}
+
+.balk-acties {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.keuze { display: flex; gap: 2px; border: 1.5px solid var(--inkt); padding: 2px; background: var(--papier); }
+.keuze[hidden] { display: none; }
+.balk-acties button {
+  appearance: none;
+  font: 400 13.5px/1 var(--letter);
+  letter-spacing: 0.03em;
+  color: var(--inkt);
+  background: transparent;
+  border: 1.5px solid transparent;
+  padding: 5px 10px 6px;
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms, border-color 120ms;
+}
+.balk-acties button:hover { background: rgba(20, 17, 15, 0.08); }
+.balk-acties button:focus-visible,
+.klok button:focus-visible { outline: 2px solid var(--inkt); outline-offset: 2px; }
+.balk-acties button[aria-pressed="true"] { background: var(--inkt); color: var(--papier); }
+.balk-acties button.actie {
+  border: 1.5px solid var(--inkt);
+  padding: 6px 12px 7px;
+}
+
+/* Vast 3D-podium dat het hele venster onder de balk vult */
+.podium {
+  position: fixed;
+  top: var(--balk-h);
+  left: 20px;
+  right: 20px;
+  bottom: 18px;
+  z-index: 1;
+}
+.kader {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 3px solid var(--inkt);
+  overflow: hidden;
+  background: #a8d2e8;
+}
+#doek { display: block; width: 100%; height: 100%; touch-action: none; cursor: default; }
+body[data-modus="vrij"] #doek { cursor: grab; }
+body[data-modus="vrij"] #doek:active { cursor: grabbing; }
+
+.melding {
+  position: absolute;
+  left: 20px;
+  bottom: 18px;
+  z-index: 5;
+  margin: 0;
+  padding: 7px 13px 8px;
+  background: var(--papier);
+  border: 1.5px solid var(--inkt);
+  font-size: 14px;
+}
+.melding[hidden] { display: none; }
+
+.cartouche {
+  position: absolute;
+  left: 22px;
+  bottom: 20px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 13px 9px;
+  background: var(--papier);
+  border: 2px solid var(--inkt);
+  box-shadow: 3px 3px 0 var(--inkt);
+  pointer-events: none;
+  max-width: 320px;
+}
+.cartouche strong { font-weight: 400; font-size: 14.5px; letter-spacing: 0.02em; color: var(--inkt); }
+.cartouche span { font-weight: 300; font-size: 12.5px; color: var(--zacht); }
+.cartouche[hidden] { display: none; }
+
+/* Live Sfeer-overlays direct op het 3D-canvas (GEEN z-index op .sfeer-textuur -> echte multiply/soft-light!) */
+.sfeer-textuur,
+.sfeer-vignet {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Preset Strip: geen filter, geen vignet, geen raster. De sfeer zit in het palet (stemmingen.js, STRIP);
+   hier alleen een dun kader en een heel lichte papiervezel, zoals een plaat op tekenpapier. */
+.kader[data-sfeer="strip"] #doek {
+  filter: none;
+}
+.kader[data-sfeer="strip"] .sfeer-textuur {
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.62' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.16 0 0 0 0.86  0 0.16 0 0 0.86  0 0 0.16 0 0.84  0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23s)'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+.kader[data-sfeer="strip"] .sfeer-vignet {
+  background: none;
+  box-shadow: inset 0 0 0 2px #0a1d26;
+}
+
+/* Preset Noir: 35mm film-noir korrel + vignet + diep contrast */
+.kader[data-sfeer="noir"] #doek {
+  filter: contrast(1.22) brightness(0.94) saturate(0.84);
+}
+.kader[data-sfeer="noir"] .sfeer-textuur {
+  mix-blend-mode: soft-light;
+  opacity: 0.68;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.85' intercept='-0.42'/%3E%3CfeFuncG type='linear' slope='1.85' intercept='-0.42'/%3E%3CfeFuncB type='linear' slope='1.85' intercept='-0.42'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+.kader[data-sfeer="noir"] .sfeer-vignet {
+  background: radial-gradient(ellipse at 50% 47%, transparent 34%, rgba(2, 6, 12, 0.72) 100%);
+}
+
+/* Preset Album: warm gedrukt Belgisch stripalbum (echte multiply papiervezel + fijn drukraster + dubbel kader) */
+.kader[data-sfeer="album"] #doek {
+  filter: contrast(1.14) saturate(1.05);
+}
+.kader[data-sfeer="album"] .sfeer-textuur {
+  mix-blend-mode: multiply;
+  opacity: 1;
+  background-color: #f6eed8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.24 0 0 0 0.78  0 0.24 0 0 0.75  0 0 0.24 0 0.69  0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23p)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+.kader[data-sfeer="album"] .sfeer-vignet {
+  background:
+    radial-gradient(ellipse at 50% 48%, transparent 46%, rgba(10, 14, 20, 0.34) 100%),
+    radial-gradient(rgba(6, 10, 16, 0.20) 0.8px, transparent 0.8px);
+  background-size: 100% 100%, 3.8px 3.8px;
+  box-shadow: inset 0 0 0 3px #070a0d, inset 0 0 0 11px #f3ede0, inset 0 0 0 14px #070a0d;
+}
+
+/* ============================================================================
+   HET SCROLLVERHAAL: vier zinnen, groot en midden in het beeld, zonder kader.
+   Een zin blijft midden in het venster staan terwijl zijn deel voorbij scrolt (sticky) en komt op en verdwijnt
+   via app.js. Achter de letters ligt geen vak maar een inktwas die naar de randen uitvloeit, zodat de zin op een
+   lichte ochtend en op een donkere nacht leesbaar is en toch bij de plaat hoort.
+   ============================================================================ */
+.dag-spoor {
+  position: relative;
+  z-index: 6;
+  pointer-events: none;
+  padding-top: var(--balk-h);
+}
+body[data-modus="vrij"] .dag-spoor { display: none; }
+
+.hoofdstuk { min-height: 150svh; padding: 0 24px; }
+.hoofdstuk[data-stap="3"] { min-height: 100svh; }
+
+/* De zin zelf staat als letters in het dorp (app.js, bouwTitel) en hier alleen nog voor wie het beeld niet ziet
+   (schermlezer, zoekmachine). Wat hier zichtbaar blijft is het bijschrift in de onderste filmbalk en, bij het
+   laatste shot, de knoppen. */
+.zin {
+  position: sticky;
+  top: calc(100svh - var(--film-balk, 60px) * 0.5 - 22px);
+  width: fit-content;
+  max-width: calc(100vw - 48px);
+  margin: 0 auto;
+  text-align: center;
+  will-change: opacity;
+}
+.zin h1,
+.zin h2 {
+  position: absolute;
+  width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.zin-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: #e9b660;
+}
+.hoofdstuk[data-stap="3"] .zin { top: calc(100svh - var(--film-balk, 60px) - 96px); }
+.hoofdstuk[data-stap="3"] .zin-label { display: none; }
+.scroll-hint { display: none; }
+
+/* Bioscoopformaat: in het scrollverhaal dekken twee inktbalken het beeld af tot 2,39:1. De hoogte van een balk
+   volgt uit de maat van het kader zelf. Bij vrij rondkijken is het hele beeld te zien. */
+.kader { container-type: size; }
+.film-balk {
+  position: absolute; left: 0; right: 0; z-index: 3;
+  height: max(0px, calc((100cqh - 100cqw / 2.39) / 2));
+  background: #071318;
+  pointer-events: none;
+}
+.film-boven { top: 0; }
+.film-onder { bottom: 0; }
+body[data-modus="vrij"] .film-balk { display: none; }
+.knip { position: absolute; inset: 0; z-index: 4; background: #071318; opacity: 0; pointer-events: none; }
+body[data-modus="vrij"] .knip { display: none; }
+
+.slot-acties {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 0;
+}
+.knop-primair,
+.knop-lijn {
+  display: inline-flex;
+  align-items: center;
+  font: 400 15px/1 var(--letter);
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  padding: 11px 17px 12px;
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms, transform 120ms;
+}
+.knop-primair {
+  background: #f0d06e;
+  color: #0b111a;
+  border: 2px solid #06080b;
+}
+.knop-primair:hover { background: #f8df90; transform: translateY(-1px); }
+.knop-lijn {
+  background: transparent;
+  color: #f6f1e4;
+  border: 1.5px solid rgba(246, 241, 228, 0.42);
+}
+.knop-lijn:hover { border-color: #f6f1e4; background: rgba(246, 241, 228, 0.10); }
+
+@media (max-width: 780px) {
+  .balk { padding: 0 12px; gap: 8px; }
+  .merk { height: 13px; }
+  .klok button { padding: 5px 7px; font-size: 12px; }
+  .balk-acties button { padding: 4px 8px; font-size: 12px; }
+  .podium { left: 8px; right: 8px; bottom: 8px; }
+  .kader { border-width: 2px; }
+  .hoofdstuk { padding: 0 12px; }
+  .zin { padding: 0.8em 0.7em 1em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .klok button, .balk-acties button, .knop-primair, .knop-lijn { transition: none; }
+}
+
+/* Het ochtendverhaal: geen bijschriften; alleen het beeld. De delen houden hun hoogte, want die is de scrollweg. */
+body.ochtend .zin { display: none; }
+body.ochtend .hoofdstuk { min-height: 260svh; }
