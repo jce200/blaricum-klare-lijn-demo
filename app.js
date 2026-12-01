@@ -2216,8 +2216,9 @@ const SHOTS = [
 // Getekende figuren: het beeld, de voet op de grond (x, y, z), de lengte in meters en de draai om de as
 // (0 = het vlak kijkt naar het zuiden).
 const FIGUREN = [
-  // De dame op het zebrapad ten noorden van de kruising; ze steekt over van west naar oost.
-  { beeld: 'figuren/dame-zij.png', plek: [-25.2, 0.08, 13.6], hoog: 1.72, draai: 0 },
+  // De dame op de oversteek in de Torenlaan, vlak voor de kruising (B op het kaartje dat de eigenaar kreeg; nog
+  // door hem te bevestigen). Het vlak kijkt naar het zuidwesten, waar de auto vandaan komt; ze loopt naar rechts.
+  { beeld: 'figuren/dame-zij.png', plek: [-30.3, 0.08, 38.8], hoog: 1.70, draai: -45 },
 ];
 const titels = [];
 const titelDag = new THREE.Color(), titelNacht = new THREE.Color();
