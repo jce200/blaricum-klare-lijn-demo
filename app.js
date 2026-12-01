@@ -602,14 +602,17 @@ const vlakShader = (vakken, id) => new THREE.ShaderMaterial({
 
 // ---- Ronde vormen (kruinen, keien, de Porsche): zuivere vlakke Hergé-celkleuring zonder 3D-schaduwvlekken!
 const rompShader = (vakken, palet, id) => new THREE.ShaderMaterial({
-  uniforms: { palet: { value: palet }, ...LICHT },
+  // uAuto: dit materiaal tekent de Porsche (dan zijn de plekken in de coördinaten van de auto); uRem: remlicht 0..1
+  uniforms: { palet: { value: palet }, uAuto: { value: 0 }, uRem: { value: 0 }, ...LICHT },
   vertexShader: `
     attribute vec2 vak;
     varying vec2 vVak;
     varying vec3 vN;
     varying vec3 vP;
+    varying vec3 vEigen;      // de plek op het voorwerp zelf (bij de auto: in de maten van de auto)
     void main() {
       vVak = vak;
+      vEigen = position;
       vec4 wp = modelMatrix * vec4(position, 1.0);
       vN = normalize(mat3(modelMatrix) * normal);
       vP = wp.xyz;
@@ -617,6 +620,8 @@ const rompShader = (vakken, palet, id) => new THREE.ShaderMaterial({
     }`,
   fragmentShader: `
     uniform vec3 palet[${vakken * 2}];
+    uniform float uAuto, uRem;
+    varying vec3 vEigen;
     varying vec2 vVak;
     varying vec3 vN;
     varying vec3 vP;
@@ -631,6 +636,10 @@ const rompShader = (vakken, palet, id) => new THREE.ShaderMaterial({
       // schuine vlakken); alleen de onderste plukken (toon 0 in het model) blijven donker, als getekende onderkant.
       if (uStrip > 0.5 && (s == ${id.blad_a} || s == ${id.blad_b} || s == ${id.blad_c})) licht = vVak.y > 0.5;
       vec3 k = palet[s * 2 + (licht ? 0 : 1)];
+      // De achterlichten van de Porsche zijn de vlakken van het model zelf: de lichte band onder de motorklep (52
+      // tot 61 cm hoog, helemaal achteraan), links en rechts vanaf 43 cm uit het midden. Bij het remmen worden
+      // precies die vlakken rood. (Eerst lagen er losse rode vlakjes voor: die zweefden ernaast.)
+      bool remlamp = uAuto > 0.5 && s == ${id.wit} && vEigen.z < -1.6 && vEigen.y > 0.50 && vEigen.y < 0.62 && abs(vEigen.x) > 0.43;
 
       // Zuivere Ligne Claire Porsche-lak (zoals de rode Porsche op het voorbeeld!):
       // ÉÉN volledig egaal kleurvlak over de hele koets (nul rafelig 3D-polygoonschaduw!), met alleen een strakke
@@ -681,6 +690,7 @@ const rompShader = (vakken, palet, id) => new THREE.ShaderMaterial({
         }
       }
 
+      if (remlamp) k = mix(k, vec3(0.86, 0.20, 0.14), uRem);
       gl_FragColor = vec4(klNevel(klVerf(k, vP), length(cameraPosition - vP)), 1.0);
     }`,
   polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2,
@@ -1898,18 +1908,8 @@ function bouwPorscheLeven(pData, rompMat, randMat, lijnMat, gloedTex) {
     kopKegels.push(kg);
   }
   const achterMat = new THREE.MeshBasicMaterial({ color: 0xc92c24, transparent: true, opacity: 0.0 });
-  // De remlichten: twee losse lampen, links en rechts in de band onder de motorklep (de eigenaar stuurde een foto
-  // van een 911: geen balk over de hele breedte). Gemeten aan het model: de band zit op 52 tot 60 cm hoogte, de
-  // lampen op 45 tot 74 cm uit het midden, en de hoek van de auto wijkt daar 16 graden terug.
-  const achterBalk = new THREE.Group();
-  for (const kant of [-1, 1]) {
-    const lamp = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.07), achterMat);
-    lamp.position.set(kant * 0.595, 0.56, -1.872);
-    lamp.rotation.y = kant * (Math.PI - 0.28);
-    lamp.renderOrder = 11;
-    achterBalk.add(lamp);
-  }
-  chassis.add(achterBalk);
+  let remNu = 0;
+  // (De remlichten zijn geen losse vlakjes meer: het tekenprogramma kleurt de lampvlakken van het model, zie rompShader.)
 
   // 100% op de kaart geverifieerde route pal midden over het asfalt + vloeiende, volledig natuurlijke inrit op het erf!
   // Geen enkele plotse 90°-draai meer: de laatste 3 punten lopen kalm rechtuit het grind op naar de voordeur van Monastic.
@@ -2024,6 +2024,7 @@ function bouwPorscheLeven(pData, rompMat, randMat, lijnMat, gloedTex) {
     // Vrij neerzetten (het ochtendverhaal heeft een eigen route): plek, een punt vooruit, afgelegde meters voor de
     // wielen, en hoe hard hij remt (0..1: de neus duikt en de remlichten branden).
     zetVrij(plek, vooruit, meters, rem) {
+      // (remNu: het remlicht van dit moment, zodat het nachtlicht het niet overschrijft)
       group.position.copy(plek);
       group.lookAt(vooruit);
       chassis.rotation.z = 0;
@@ -2031,7 +2032,7 @@ function bouwPorscheLeven(pData, rompMat, randMat, lijnMat, gloedTex) {
       for (const w of wielGroepen) { w.rolG.rotation.x = meters / WIEL_STRAAL; if (w.voor) w.stuurG.rotation.y = 0; }
       group.updateMatrixWorld(true);
       uitlaatGroep.visible = false;
-      achterMat.opacity = 0.95 * rem;
+      remNu = rem; rompMat.uniforms.uRem.value = rem;
     },
     zetIntroStand(tNorm) {
       const u = voortgang(tNorm);
@@ -2057,7 +2058,7 @@ function bouwPorscheLeven(pData, rompMat, randMat, lijnMat, gloedTex) {
         sp.material.opacity = eff * 0.92;
       }
       for (const kg of kopKegels) kg.visible = eff > 0.04;
-      achterMat.opacity = eff * 0.92;
+      rompMat.uniforms.uRem.value = Math.max(remNu, eff * 0.9);       // 's nachts branden de achterlichten
       schaduwMat.color.copy(inktKleur);
     },
     zetMotorLicht(factor) {
@@ -2070,7 +2071,7 @@ function bouwPorscheLeven(pData, rompMat, randMat, lijnMat, gloedTex) {
         sp.material.opacity = eff * 0.92;
       }
       for (const kg of kopKegels) kg.visible = eff > 0.04;
-      achterMat.opacity = eff * 0.92;
+      rompMat.uniforms.uRem.value = Math.max(remNu, eff * 0.9);       // 's nachts branden de achterlichten
       if (motorLicht <= 0.04) uitlaatGroep.visible = false;
     },
     positie(uit) { return uit.copy(group.position); },
@@ -2246,6 +2247,14 @@ const FIGUREN = [
   // beeld van links en van onder, 0..1; de straal; de uitslag in meters; het tempo).
   { beeld: 'figuren/dame-zij.png', plek: [-31.1, 0.12, 36.85], hoog: 1.70, draai: -28,
     wind: [[0.22, 0.75, 0.13, 0.05, 0.030, 2.3], [0.70, 0.47, 0.07, 0.07, 0.026, 3.1], [0.13, 0.29, 0.13, 0.07, 0.018, 1.7]] },
+  // De krantenlezer op het terras van Chapeau: op de stoel aan de noordkant van de eerste tafel, naar de camera
+  // van het slotbeeld toe. Hij kijkt over zijn krant naar de oversteek. Het vlak staat op de voorrand van de
+  // zitting (17 cm voor het midden van de stoel), zodat de zitting achter hem ligt en niet door zijn dijen steekt;
+  // de onderkant van de tekening staat op het vlonder. De onderbenen en schoenen zijn erbij getekend: de
+  // tekening hield op bij de knieën. `advertentie`: het lege vak op de krant (in beeldpunten van de tekening).
+  { beeld: 'figuren/krantenlezer.png', plek: [-33.02, 0.15, 20.39], hoog: 1.39, draai: -14, vlek: false,
+    advertentie: { x: 221, y: 753, b: 117, h: 150, hoek: -0.10 },
+    wind: [[0.06, 0.69, 0.07, 0.05, 0.006, 2.2], [0.94, 0.69, 0.07, 0.05, 0.006, 2.7]] },
 ];
 // ---- Het ochtendverhaal (de eigenaar, 1 december): één doorlopend shot langs een paar alledaagse dingen op een
 // ochtend in Blaricum. Bovenaanzicht van het zebrapad in de Torenlaan (bij Moeke), zakken naar de klinkers, de
@@ -2295,7 +2304,7 @@ const OCHTEND_CAMERA = [
   { u: 0.62, oog: [-34.3, 1.2, 42.9], doel: [-31.1, 1.1, 36.85], op: [0, 1, 0], hoek: 32, rol: -7 },
   { u: 0.72, oog: [-33.6, 0.7, 39.6], doel: [-31.1, 1.15, 36.85], op: [0, 1, 0], hoek: 30, rol: -12 },
   { u: 0.84, oog: [-35.0, 1.5, 33.0], doel: [-33.4, 1.0, 23.5], op: [0, 1, 0], hoek: 32, rol: 0 },
-  { u: 1.00, oog: [-33.5, 1.04, 21.85], doel: [-33.0, 0.955, 21.05], op: [0, 1, 0], hoek: 22, rol: 0 },
+  { u: 1.00, oog: [-33.62, 1.13, 22.3], doel: [-33.0, 1.16, 20.4], op: [0, 1, 0], hoek: 30, rol: 0 },
 ];
 const OCHTEND_OOG = new THREE.CatmullRomCurve3(OCHTEND_CAMERA.map((k) => new THREE.Vector3(...k.oog)), false, 'catmullrom', 0.5);
 const OCHTEND_DOEL = new THREE.CatmullRomCurve3(OCHTEND_CAMERA.map((k) => new THREE.Vector3(...k.doel)), false, 'catmullrom', 0.5);
@@ -2872,7 +2881,24 @@ async function begin() {
   // van de plaat, als vlakke uitsnede rechtop in het dorp. Dat klopt zolang de camera er min of meer recht voor
   // staat: van opzij is het een vel papier. Onder de voeten ligt een kleine inktvlek als schaduw.
   for (const f of FIGUREN) {
-    const tex = await new THREE.TextureLoader().loadAsync(f.beeld);
+    let tex = await new THREE.TextureLoader().loadAsync(f.beeld);
+    if (f.advertentie) {
+      // Het woordmerk in het lege vak van de krant: op een doek over de tekening, in de inkt van de plaat.
+      const c = document.createElement('canvas'); c.width = tex.image.width; c.height = tex.image.height;
+      const g = c.getContext('2d'); g.drawImage(tex.image, 0, 0);
+      try {
+        const merk = await new Promise((klaar, mis) => { const im = new Image(); im.onload = () => klaar(im); im.onerror = mis; im.src = 'woordmerk.svg'; });
+        const m = document.createElement('canvas'); m.width = 400; m.height = Math.round(400 * (merk.naturalHeight || 60) / (merk.naturalWidth || 400));
+        const mg = m.getContext('2d'); mg.drawImage(merk, 0, 0, m.width, m.height);
+        mg.globalCompositeOperation = 'source-in'; mg.fillStyle = '#0a1d26'; mg.fillRect(0, 0, m.width, m.height);
+        const a = f.advertentie, breed = a.b * 0.78, hoog = breed * m.height / m.width;
+        g.save(); g.translate(a.x + a.b / 2, a.y + a.h / 2); g.rotate(a.hoek);
+        g.drawImage(m, -breed / 2, -hoog / 2 - 10, breed, hoog);
+        g.fillStyle = '#0a1d26'; g.fillRect(-breed / 2, hoog / 2 + 4, breed, 2); g.fillRect(-breed * 0.3, hoog / 2 + 14, breed * 0.6, 2);
+        g.restore();
+      } catch (fout) { /* zonder woordmerk blijft het vak leeg */ }
+      tex = new THREE.CanvasTexture(c);
+    }
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const breed = f.hoog * tex.image.width / tex.image.height;
     const fig = new THREE.Mesh(new THREE.PlaneGeometry(breed, f.hoog, 24, 48),
@@ -2903,7 +2929,7 @@ async function begin() {
       new THREE.MeshBasicMaterial({ color: 0x0a1d26, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     vlek.rotation.x = -Math.PI / 2; vlek.scale.set(breed * 0.95, 0.42, 1);
     vlek.position.set(f.plek[0] + 0.12, f.plek[1] + 0.02, f.plek[2] + 0.1);
-    scene.add(vlek);
+    if (f.vlek !== false) scene.add(vlek);
   }
 
   scene.add(bouwTerras());
@@ -3003,7 +3029,10 @@ async function begin() {
   // De strakke Ligne Claire Porsche 930 Turbo als subtiele Blaricum-bijrol (zonder rookwolkjes)
   pLijnMat = lijnShader(0.24);
   pRandMat = rompRand(id.lamp, id.autoraam);
-  porsche = bouwPorscheLeven(gesplitst.porsche, rompMat, pRandMat, pLijnMat, gloed);
+  // De auto heeft zijn eigen exemplaar van het rompmateriaal: daarin gelden de plekken van de achterlichten.
+  const pRompMat = rompShader(vakNamen.length, palet, id);
+  pRompMat.uniforms.uAuto.value = 1;
+  porsche = bouwPorscheLeven(gesplitst.porsche, pRompMat, pRandMat, pLijnMat, gloed);
   scene.add(porsche.group, porsche.uitlaatGroep);
 
   // De echte Monastic-intercom + wandlantaarn — bewust GEEN 3D-poppetjes of schimmen in het dorp!
