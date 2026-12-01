@@ -3260,9 +3260,14 @@ async function begin() {
   requestAnimationFrame(() => document.body.classList.add('klaar'));
   // Na het opkomen volgt het donker achter de titel het scrollen direct, zonder de trage overgang van het begin.
   setTimeout(() => document.body.classList.add('gestart'), isAfdruk ? 0 : 2400);
-  // De klok in de titel loopt: na een halve minuut in beeld verspringt 8:45 naar 8:46.
-  const minuutEl = document.getElementById('minuut');
-  if (minuutEl && !isAfdruk) setTimeout(() => { minuutEl.textContent = '46'; }, 30000);
+  // De klok in de titel loopt: twee seconden na het opkomen verspringt 8:45 naar 8:46, en wie blijft kijken
+  // ziet hem daarna elke minuut verder lopen.
+  const minuutEl = document.getElementById('minuut'), uurEl = document.getElementById('uurcijfer');
+  if (minuutEl && !isAfdruk) {
+    let minuten = 8 * 60 + 45;
+    const tik = () => { minuten++; minuutEl.textContent = String(minuten % 60).padStart(2, '0'); if (uurEl) uurEl.textContent = String(Math.floor(minuten / 60) % 24); };
+    setTimeout(() => { tik(); setInterval(tik, 60000); }, 2000 + 2400);
+  }
   // De titel staat in Theodosia Condensed (Adobe Fonts, via de insluitcode in index.html). Die letter is een
   // haarlijn en moet ruim twee keer zo groot als Fraunces; de grote maat geldt daarom pas als hij geladen is.
   if (document.fonts) document.fonts.load('80px "theodosia-condensed"').then((l) => { if (l.length) document.documentElement.classList.add('theodosia'); }).catch(() => {});
