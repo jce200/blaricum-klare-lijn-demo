@@ -258,6 +258,11 @@ const vlakShader = (vakken, id) => new THREE.ShaderMaterial({
     ${SLAGCODE}
     void main() {
       vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));
+      // De richting van het vlak komt per beeldpunt uit het vlak zelf en wiebelt een fractie. Voor licht en schaduw
+      // maakt dat niet uit, voor wat óp de muur getekend is wel: op dertig meter van de oorsprong verschuift een
+      // steen centimeters per beeldpunt, en de rand van elke getekende steen werd ruis die met de camera meebewoog
+      // (de eigenaar zag het achter de krantenlezer). De muurtekening rekent daarom met een afgeronde richting.
+      vec3 nVast = normalize(floor(n * 48.0 + 0.5) / 48.0);
       int s = int(vVak.x + 0.5);
       // Echte harde Ligne Claire slagschaduwen uit de 4096px zon-/maanschaduwkaart!
       bool inSlag = klSlag(vP, n, 0.14);
@@ -293,7 +298,7 @@ const vlakShader = (vakken, id) => new THREE.ShaderMaterial({
 
         // Spaarzame handgetekende losse baksteen-groepjes (100% hele steentjes, geen afgesneden halve randen — puur Hergé!)
         if (vP.y > 0.44 && vP.y < 3.42 && fadeB > 0.02) {
-          vec3 tang = normalize(vec3(-n.z, 0.0, n.x));
+          vec3 tang = normalize(vec3(-nVast.z, 0.0, nVast.x));
           float u = dot(vP, tang), v = vP.y;
           float bh = 0.098, bw = 0.27;
           float rij = floor(v / bh);
@@ -302,7 +307,7 @@ const vlakShader = (vakken, id) => new THREE.ShaderMaterial({
           vec2 f = vec2(fract(uOff / bw), fract(v / bh));
           // Cluster uitgelijnd op hele steencellen (blok van 5 x 4 stenen -> daarin 2-4 losse hele steentjes)
           vec2 cl = floor(vec2(kol / 5.0, rij / 4.0));
-          float clKans = klHash(vec3(cl, floor(dot(vP, n) * 1.5) + 7.1));
+          float clKans = klHash(vec3(cl, floor(dot(vP, nVast) * 1.5) + 7.1));
           vec2 inB = vec2(mod(kol, 5.0), mod(rij, 4.0));
           float steenKans = klHash(vec3(kol, rij, 19.3));
           bool inGroep = clKans > 0.62 && inB.x >= 1.0 && inB.x <= 3.0 && inB.y >= 1.0 && inB.y <= 2.0 && steenKans > 0.44;
@@ -326,7 +331,7 @@ const vlakShader = (vakken, id) => new THREE.ShaderMaterial({
       //     Rustig egaal leigrijs dakvlak + 3 strakke pannenrijen langs de dakgoot + enkele spaarzame dakpan-accenten!
       if (isDak && n.y > 0.24 && n.y < 0.94 && dist < 56.0) {
         float fadeD = 1.0 - smoothstep(24.0, 54.0, dist);
-        vec3 tang = normalize(vec3(-n.z, 0.0, n.x));
+        vec3 tang = normalize(vec3(-nVast.z, 0.0, nVast.x));
         float u = dot(vP, tang);
         float helling = sqrt(max(0.08, 1.0 - n.y * n.y));
         float sH = vP.y / helling;
@@ -358,7 +363,7 @@ const vlakShader = (vakken, id) => new THREE.ShaderMaterial({
         // 2-toons gebladerte-volume: donkere onderrand + subtiele lichtere/donkere bladvlekken
         float onder = 1.0 - smoothstep(0.20, 0.75, vP.y);
         k = mix(k, k * 0.64, onder * 0.72);
-        vec3 tang = abs(n.y) < 0.5 ? normalize(vec3(-n.z, 0.0, n.x)) : vec3(1.0, 0.0, 0.0);
+        vec3 tang = abs(n.y) < 0.5 ? normalize(vec3(-nVast.z, 0.0, nVast.x)) : vec3(1.0, 0.0, 0.0);
         vec2 hUv = abs(n.y) < 0.5 ? vec2(dot(vP, tang) * 5.2, vP.y * 5.6) : (vP.xz * 4.8);
         vec2 hCel = floor(hUv);
         vec2 hF = fract(hUv) - 0.5;
@@ -570,13 +575,13 @@ const vlakShader = (vakken, id) => new THREE.ShaderMaterial({
       // Strip: arcering. Op een muur in de schaduw staan korte liggende pennenstreepjes, in groepjes en niet
       // overal, vast aan de muur: de tekenaar zet schaduw met lijnen, niet met een donkerder verfvlak alleen.
       if (uStrip > 0.5 && !licht && !isRuit && abs(n.y) < 0.35 && dist < 46.0 && vP.y > 0.45) {
-        vec3 tangA = normalize(vec3(-n.z, 0.0, n.x));
+        vec3 tangA = normalize(vec3(-nVast.z, 0.0, nVast.x));
         float ua = dot(vP, tangA), va = vP.y;
         float rijA = floor(va / 0.21);
         float fva = fract(va / 0.21);
         float fwA = max(fwidth(va / 0.21), 0.01);
         vec2 blok = floor(vec2(ua / 2.6 + rijA * 0.37, va / 1.25));
-        float kansA = klHash(vec3(blok, floor(dot(vP, n) * 1.3) + 3.3));
+        float kansA = klHash(vec3(blok, floor(dot(vP, nVast) * 1.3) + 3.3));
         float langs = fract(ua / 1.15 + klHash(vec3(rijA, 4.1, blok.y)));
         float streep = (1.0 - smoothstep(0.05, 0.05 + fwA * 1.5, abs(fva - 0.5)))
                      * step(0.40, kansA) * smoothstep(0.0, 0.06, langs) * (1.0 - smoothstep(0.62, 0.70, langs));
@@ -1419,6 +1424,23 @@ function bouwChapeauHerstel(vlakMat, lijnMat, id) {
   voegLijn([sx0, sy1, sz0], [sx0, sy1, sz1], [0, 1, 0], [-1, 0, 0], 0.95);
   voegLijn([sx1, sy1, sz0], [sx1, sy1, sz1], [0, 1, 0], [1, 0, 0], 0.95);
 
+  // Een heg langs de straatkant van het terras (de eigenaar, 1 december): 85 cm hoog op de strook tussen het
+  // terras en de stoep. De camera van het slotbeeld staat erbuiten en kijkt eroverheen: de heg dekt de benen
+  // van de krantenlezer en de poten van tafel en stoelen af.
+  const HEG = [[-32.0, 18.5], [-32.0, 22.75], [-33.25, 25.0], [-34.55, 27.3]];
+  for (let i = 0; i + 1 < HEG.length; i++) {
+    const [ax, az] = HEG[i], [bx, bz] = HEG[i + 1];
+    const lx = bx - ax, lz = bz - az, ll = Math.hypot(lx, lz), dx = -lz / ll * 0.21, dz = lx / ll * 0.21, y0 = 0.10, y1 = 0.97;
+    const p = (x, z, y) => [x, y, z];
+    const A0 = p(ax + dx, az + dz, y0), A1 = p(ax + dx, az + dz, y1), B0 = p(bx + dx, bz + dz, y0), B1 = p(bx + dx, bz + dz, y1);
+    const C0 = p(ax - dx, az - dz, y0), C1 = p(ax - dx, az - dz, y1), D0 = p(bx - dx, bz - dz, y0), D1 = p(bx - dx, bz - dz, y1);
+    const nz1 = [dx / 0.21, 0, dz / 0.21], nz2 = [-dx / 0.21, 0, -dz / 0.21], nb = [0, 1, 0], ne1 = [-lx / ll, 0, -lz / ll], ne2 = [lx / ll, 0, lz / ll];
+    vierhoek(A0, B0, B1, A1, id.haag); vierhoek(C0, D0, D1, C1, id.haag); vierhoek(A1, B1, D1, C1, id.haag);
+    vierhoek(A0, C0, C1, A1, id.haag); vierhoek(B0, D0, D1, B1, id.haag);
+    voegLijn(A1, B1, nz1, nb); voegLijn(C1, D1, nz2, nb); voegLijn(A0, B0, nz1, [0, -1, 0]); voegLijn(C0, D0, nz2, [0, -1, 0]);
+    voegLijn(A0, A1, nz1, ne1); voegLijn(C0, C1, nz2, ne1); voegLijn(B0, B1, nz1, ne2); voegLijn(D0, D1, nz2, ne2);
+    voegLijn(A1, C1, nb, ne1); voegLijn(B1, D1, nb, ne2);
+  }
   const vlakGeo = driehoeken(new Float32Array(vPos), { vak: [new Uint8Array(vVak), 2] });
   const vlakMesh = new THREE.Mesh(vlakGeo, vlakMat);
   vlakMesh.frustumCulled = false;
@@ -2247,14 +2269,16 @@ const FIGUREN = [
   // beeld van links en van onder, 0..1; de straal; de uitslag in meters; het tempo).
   { beeld: 'figuren/dame-zij.png', plek: [-31.1, 0.12, 36.85], hoog: 1.70, draai: -28,
     wind: [[0.22, 0.75, 0.13, 0.05, 0.030, 2.3], [0.70, 0.47, 0.07, 0.07, 0.026, 3.1], [0.13, 0.29, 0.13, 0.07, 0.018, 1.7]] },
-  // De krantenlezer op het terras van Chapeau: op de stoel aan de noordkant van de eerste tafel, naar de camera
-  // van het slotbeeld toe. Hij kijkt over zijn krant naar de oversteek. Het vlak staat op de voorrand van de
-  // zitting (17 cm voor het midden van de stoel), zodat de zitting achter hem ligt en niet door zijn dijen steekt;
-  // de onderkant van de tekening staat op het vlonder. De onderbenen en schoenen zijn erbij getekend: de
-  // tekening hield op bij de knieën. `advertentie`: het lege vak op de krant (in beeldpunten van de tekening).
-  { beeld: 'figuren/krantenlezer.png', plek: [-33.02, 0.15, 20.39], hoog: 1.39, draai: -14, vlek: false,
-    advertentie: { x: 221, y: 753, b: 117, h: 150, hoek: -0.10 },
-    wind: [[0.06, 0.69, 0.07, 0.05, 0.006, 2.2], [0.94, 0.69, 0.07, 0.05, 0.006, 2.7]] },
+  // De krantenlezer op het terras van Chapeau: op de stoel aan de westkant van de eerste tafel, met zijn gezicht
+  // naar de straat. De camera van het slotbeeld staat op de stoep en kijkt over de heg: die dekt zijn benen af
+  // (de tekening hield op bij de knieën; de bijgetekende onderbenen zijn zo niet meer te zien). Het vlak staat
+  // op de voorrand van de zitting, zodat de stoel achter hem ligt. `spiegel`: hij kijkt in de tekening naar
+  // rechts; gespiegeld kijkt hij naar het zuiden, waar de dame oversteekt. `advertentie`: het lege vak op de
+  // krant (in beeldpunten van het gespiegelde beeld), waar het woordmerk komt.
+  // `wind`: de hoeken van de krant en één lok haar.
+  { beeld: 'figuren/krantenlezer.png', plek: [-33.70, 0.15, 20.91], hoog: 1.39, draai: 83, vlek: false, spiegel: true, meedraaien: true,
+    advertentie: { x: 384, y: 753, b: 117, h: 150, hoek: 0.10 },
+    wind: [[0.06, 0.69, 0.07, 0.05, 0.006, 2.2], [0.94, 0.69, 0.07, 0.05, 0.006, 2.7], [0.44, 0.975, 0.05, 0.022, 0.007, 3.3]] },
 ];
 // ---- Het ochtendverhaal (de eigenaar, 1 december): één doorlopend shot langs een paar alledaagse dingen op een
 // ochtend in Blaricum. Bovenaanzicht van het zebrapad in de Torenlaan (bij Moeke), zakken naar de klinkers, de
@@ -2301,10 +2325,11 @@ const OCHTEND_CAMERA = [
   { u: 0.25, oog: [-69.45, 0.09, 71.35], doel: [-53.9, 1.5, 60.0], op: [0, 1, 0], hoek: 40, rol: 0 },
   { u: 0.33, oog: [-64.8, 1.2, 68.1], doel: [-50, 1.0, 57.0], op: [0, 1, 0], hoek: 36, rol: 0 },
   { u: 0.50, oog: [-49.6, 1.5, 56.7], doel: [-36, 0.9, 46.6], op: [0, 1, 0], hoek: 34, rol: 0 },
-  { u: 0.62, oog: [-34.3, 1.2, 42.9], doel: [-31.1, 1.1, 36.85], op: [0, 1, 0], hoek: 32, rol: -7 },
+  { u: 0.645, oog: [-34.08, 1.2, 41.65], doel: [-31.1, 1.1, 36.85], op: [0, 1, 0], hoek: 32, rol: -7 },
   { u: 0.72, oog: [-33.6, 0.7, 39.6], doel: [-31.1, 1.15, 36.85], op: [0, 1, 0], hoek: 30, rol: -12 },
-  { u: 0.84, oog: [-35.0, 1.5, 33.0], doel: [-33.4, 1.0, 23.5], op: [0, 1, 0], hoek: 32, rol: 0 },
-  { u: 1.00, oog: [-33.62, 1.13, 22.3], doel: [-33.0, 1.16, 20.4], op: [0, 1, 0], hoek: 30, rol: 0 },
+  { u: 0.81, oog: [-31.6, 1.4, 32.5], doel: [-31.6, 1.1, 24.0], op: [0, 1, 0], hoek: 32, rol: 0 },
+  { u: 0.91, oog: [-30.3, 1.3, 24.6], doel: [-33.3, 1.05, 21.2], op: [0, 1, 0], hoek: 34, rol: 0 },
+  { u: 1.00, oog: [-30.15, 1.27, 21.3], doel: [-33.7, 1.17, 20.98], op: [0, 1, 0], hoek: 24, rol: 0 },
 ];
 const OCHTEND_OOG = new THREE.CatmullRomCurve3(OCHTEND_CAMERA.map((k) => new THREE.Vector3(...k.oog)), false, 'catmullrom', 0.5);
 const OCHTEND_DOEL = new THREE.CatmullRomCurve3(OCHTEND_CAMERA.map((k) => new THREE.Vector3(...k.doel)), false, 'catmullrom', 0.5);
@@ -2323,7 +2348,24 @@ function ochtendCamera(u, oog, doel) {
   if (a.oog[0] === b.oog[0] && a.oog[1] === b.oog[1] && a.oog[2] === b.oog[2]) { oog.set(...a.oog); doel.set(...a.doel); }
   if (oog.y < 0.07) oog.y = 0.07;
   ochtendOp.set(...a.op).lerp(ochtendA.set(...b.op), zacht).normalize();
-  return { hoek: a.hoek + (b.hoek - a.hoek) * zacht, rol: (a.rol + (b.rol - a.rol) * zacht) * Math.PI / 180 };
+  let hoek = a.hoek + (b.hoek - a.hoek) * zacht;
+  // Achter de auto aan: tussen het opstijgen en het remmen hangt de camera recht achter de Porsche (6,4 m achter
+  // het midden, 80 cm naar rechts, 1,3 m hoog). Zo dekt de auto de dame op de vluchtheuvel af tot
+  // hij stilstaat; pas dan zwiept de camera naar links en zie je waarom hij remde. (In de eerste versie stond ze
+  // al van ver in beeld, stil.)
+  const volg = smooth01((u - 0.25) / 0.07) * (1 - smooth01((u - 0.585) / 0.05));
+  if (volg > 0) {
+    const deel = autoDeel(u);
+    OCHTEND_ROUTE.getPointAt(Math.max(0.0005, Math.min(0.9985, deel)), ochtendA);
+    OCHTEND_ROUTE.getPointAt(Math.max(0.002, Math.min(1, deel + 0.0015)), ochtendB);
+    ochtendB.sub(ochtendA).setY(0).normalize();
+    const vx = ochtendA.x - ochtendB.x * 6.4 - ochtendB.z * 0.8, vz = ochtendA.z - ochtendB.z * 6.4 + ochtendB.x * 0.8;
+    const dx = ochtendA.x + ochtendB.x * 5, dz = ochtendA.z + ochtendB.z * 5;
+    oog.set(oog.x + (vx - oog.x) * volg, oog.y + (1.3 - oog.y) * volg, oog.z + (vz - oog.z) * volg);
+    doel.set(doel.x + (dx - doel.x) * volg, doel.y + (0.8 - doel.y) * volg, doel.z + (dz - doel.z) * volg);
+    hoek += (38 - hoek) * volg;
+  }
+  return { hoek, rol: (a.rol + (b.rol - a.rol) * zacht) * Math.PI / 180 };
 }
 // Blaadjes op de Torenlaan: ze liggen op de weg, vliegen op als de auto erlangs is en dwarrelen terug. Elk blad
 // heeft een vaste plek langs de route; `uOp` is de scrollstand waarop de auto daar passeert.
@@ -2370,13 +2412,27 @@ function bouwKopje() {
   deel(new THREE.CylinderGeometry(0.075, 0.05, 0.012, 28), 0xdfe0aa, 0.006);                 // schotel
   deel(new THREE.CylinderGeometry(0.038, 0.027, 0.055, 24, 1, true), 0xdfe0aa, 0.04);        // kop
   deel(new THREE.CircleGeometry(0.035, 24).rotateX(-Math.PI / 2), 0x1d4753, 0.062);          // koffie
+  const dampen = [];
   const oor = deel(new THREE.TorusGeometry(0.018, 0.005, 6, 14, Math.PI), 0xdfe0aa, 0.04);
   oor.rotation.z = -Math.PI / 2; oor.position.x = 0.04;
   for (let i = 0; i < 3; i++) {                                                               // damp
     const pts = []; for (let k = 0; k <= 10; k++) pts.push(new THREE.Vector3((i - 1) * 0.016 + Math.sin(k * 0.9 + i * 2) * 0.008, 0.075 + k * 0.011, Math.cos(k * 0.7 + i) * 0.006));
-    groep.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x4f8480 })));
+    const damp = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x4f8480, transparent: true, opacity: 0.85 }));
+    damp.userData.i = i;
+    dampen.push(damp); groep.add(damp);
   }
-  groep.position.set(-33.0, 0.901, 21.05);       // op het blad van de eerste tafel (vlonder 15 cm + 75 cm)
+  // De damp kringelt: elke sliert golft trager dan hij stijgt en zwaait bovenaan het wijdst. Loopt op de klok.
+  groep.userData.zet = (sec) => {
+    for (const damp of dampen) {
+      const pos = damp.geometry.attributes.position, i = damp.userData.i;
+      for (let k = 0; k <= 10; k++) {
+        const wijd = 0.003 + k * 0.0011;
+        pos.setXYZ(k, (i - 1) * 0.016 + Math.sin(k * 0.9 + i * 2 - sec * 1.7) * wijd, 0.075 + k * 0.011, Math.cos(k * 0.7 + i - sec * 1.2) * wijd * 0.7);
+      }
+      pos.needsUpdate = true;
+    }
+  };
+  groep.position.set(-33.22, 0.901, 21.14);       // op het blad van de eerste tafel (vlonder 15 cm + 75 cm)
   return groep;
 }
 // ---- Het terras van Chapeau. De tafels en stoelen uit het model waren rechte blokjes (de eigenaar: "te nep"); ze
@@ -2496,6 +2552,7 @@ function bouwTerras() {
   TERRAS_TAFELS.forEach(([x, z], i) => { const m = new THREE.Mesh(vlekGeo, vlekMat); m.position.set(x + 0.15, terrasVloer(i) + 0.012, z + 0.1); m.scale.set(1, 1, 0.8); groep.add(m); });
   return groep;
 }
+const titelEl = document.getElementById('openingstitel');
 const windFiguren = [];
 const titels = [];
 const titelDag = new THREE.Color(), titelNacht = new THREE.Color();
@@ -2771,6 +2828,9 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
     laatsteSlagTijd = nu;
   }
 
+  // De openingstitel verdwijnt met het eerste scrollen.
+  if (titelEl) { const zicht = OCHTEND && modus === 'scroll' ? 1 - smooth01((u - 0.012) / 0.05) : 0; if (titelEl._z !== zicht) { titelEl._z = zicht; titelEl.style.opacity = zicht.toFixed(3); } }
+
   // 7a. De zinnen: elke zin staat het sterkst als zijn deel midden in het venster staat en vervaagt daarbuiten.
   const vh = window.innerHeight;
   for (const sec of secties) {
@@ -2885,7 +2945,8 @@ async function begin() {
     if (f.advertentie) {
       // Het woordmerk in het lege vak van de krant: op een doek over de tekening, in de inkt van de plaat.
       const c = document.createElement('canvas'); c.width = tex.image.width; c.height = tex.image.height;
-      const g = c.getContext('2d'); g.drawImage(tex.image, 0, 0);
+      const g = c.getContext('2d');
+      if (f.spiegel) { g.save(); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(tex.image, 0, 0); g.restore(); } else g.drawImage(tex.image, 0, 0);
       try {
         const merk = await new Promise((klaar, mis) => { const im = new Image(); im.onload = () => klaar(im); im.onerror = mis; im.src = 'woordmerk.svg'; });
         const m = document.createElement('canvas'); m.width = 400; m.height = Math.round(400 * (merk.naturalHeight || 60) / (merk.naturalWidth || 400));
@@ -2905,6 +2966,15 @@ async function begin() {
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.45, side: THREE.DoubleSide, fog: false, toneMapped: false }));
     fig.position.set(f.plek[0], f.plek[1] + f.hoog / 2, f.plek[2]);
     fig.rotation.y = f.draai * Math.PI / 180;
+    // `meedraaien`: een vlakke tekening die je schuin ziet wordt een streep (de krantenlezer, toen de camera
+    // langs de heg kwam). Hij draait daarom tot veertig graden met de camera mee, om zijn eigen as.
+    if (f.meedraaien) fig.onBeforeRender = (r_, s_, cam) => {
+      const basis = f.draai * Math.PI / 180;
+      let d = Math.atan2(cam.position.x - fig.position.x, cam.position.z - fig.position.z) - basis;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      const naar = basis + Math.max(-0.7, Math.min(0.7, d));
+      if (fig.rotation.y !== naar) { fig.rotation.y = naar; fig.updateMatrixWorld(); }
+    };
     scene.add(fig);
     if (f.wind) {
       // Ze staat stil in haar stap, maar de wind niet: een paar plekken van de tekening wapperen een paar
@@ -2933,7 +3003,7 @@ async function begin() {
   }
 
   scene.add(bouwTerras());
-  if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); scene.add(bouwKopje()); }
+  if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); const kopje = bouwKopje(); scene.add(kopje); windFiguren.push(kopje.userData.zet); }
 
   // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
   try { HK.data = await laad('hoogte.bin', Uint8Array); } catch (fout) { console.warn('Geen hoogtekaart: de camera wordt niet tegengehouden.'); }
@@ -3182,6 +3252,9 @@ async function begin() {
   }
 
   melding.hidden = true;
+  // Het beeld komt op uit de inkt; in het ochtendverhaal staat er kort een titel in (stijl.css).
+  if (isAfdruk) document.body.classList.add('afdruk');
+  requestAnimationFrame(() => document.body.classList.add('klaar'));
   const renderNu = () => {
     if (SLAG) slagKaart();
     if (modus === 'vrij') stuur.update();
