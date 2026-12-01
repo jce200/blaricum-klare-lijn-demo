@@ -2268,8 +2268,8 @@ const FIGUREN = [
   // `loop`: ze zet twee stappen. Het beeld is een vel van 18 getekende standen (één loopcyclus, uit een video die
   // de eigenaar van de tekening liet maken; ze loopt daarin op de plaats). De stand en de plek hangen allebei aan
   // het scrollen (`van`..`tot`), net als de auto: zo glijden de voeten niet en staat ze stil als de bezoeker stilstaat.
-  // `pas`: de meters van één cyclus. Een cel is ruimer dan het figuur: 1,79 m hoog voor een vrouw van 1,70 m.
-  { beeld: 'figuren/dame-loop.webp', plek: [-31.1, 0.08, 36.85], hoog: 1.79, draai: -28,
+  // `pas`: de meters van één cyclus. Een cel is ruimer dan het figuur: 1,73 m hoog voor een vrouw van 1,70 m.
+  { beeld: 'figuren/dame-loop.webp', plek: [-31.1, 0.105, 36.85], hoog: 1.73, draai: -28,
     loop: { kolommen: 6, rijen: 3, n: 18, van: 0.585, tot: 0.675, cycli: 1, pas: 1.3 } },
   // De krantenlezer op het terras van Chapeau: op de stoel aan de westkant van de eerste tafel, met zijn gezicht
   // naar de straat. De camera van het slotbeeld staat op de stoep en kijkt over de heg: die dekt zijn benen af
