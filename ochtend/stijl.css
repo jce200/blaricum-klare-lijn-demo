@@ -112,7 +112,8 @@ body[data-modus="vrij"] .klok { display: none; }
   overflow: hidden;
   background: #a8d2e8;
 }
-#doek { display: block; width: 100%; height: 100%; touch-action: none; cursor: default; }
+#doek { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: default; }
+body[data-modus="vrij"] #doek { touch-action: none; }
 body[data-modus="vrij"] #doek { cursor: grab; }
 body[data-modus="vrij"] #doek:active { cursor: grabbing; }
 
@@ -359,3 +360,6 @@ body.afdruk .openingstitel .punt { animation: none; }
 /* In de vrije 3D-stand hoort de openingstitel en het donker erachter niet over het beeld te liggen. */
 body[data-modus="vrij"] .openingstitel { display: none; }
 body[data-modus="vrij"] .opkomst { opacity: 0 !important; }
+
+/* Staand scherm (telefoon): geen filmbalken, het beeld vult het hele kader. */
+@media (orientation: portrait) { body.ochtend .film-balk { display: none; } }
