@@ -355,3 +355,7 @@ html.theodosia .openingstitel .plaats { font: 400 clamp(52px, 13.2vw, 210px)/1.2
 .openingstitel .punt { animation: klokpunt 2s steps(1, end) infinite; }
 @keyframes klokpunt { 0% { opacity: 1; } 50% { opacity: 0; } }
 body.afdruk .openingstitel .punt { animation: none; }
+
+/* In de vrije 3D-stand hoort de openingstitel en het donker erachter niet over het beeld te liggen. */
+body[data-modus="vrij"] .openingstitel { display: none; }
+body[data-modus="vrij"] .opkomst { opacity: 0 !important; }
