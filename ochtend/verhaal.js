@@ -387,12 +387,9 @@ export function bouwBoekhandelBorden() {
   c.width = 1024; c.height = 192;
   const g = c.getContext('2d');
   // Warm oranje-oker bovenlichtpaneel + strakke zwarte inktomranding
-  g.fillStyle = '#c97128';
-  g.fillRect(0, 0, 1024, 192);
-  g.strokeStyle = '#070a0d';
-  g.lineWidth = 14;
-  g.strokeRect(7, 7, 1010, 178);
-  g.fillStyle = '#fbf5e8';
+  // Alleen de naam, zonder paneel: het oranje vlak erachter viel te veel op (de eigenaar, 1 december). De letters
+  // zijn wit getekend en krijgen hun kleur van het materiaal: inkt overdag, bleek in het donker.
+  g.fillStyle = '#ffffff';
   g.font = '700 56px "Futura PT", "Century Gothic", "Trebuchet MS", sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -401,7 +398,7 @@ export function bouwBoekhandelBorden() {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
 
-  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide, transparent: true, depthWrite: false });
 
   // Exact gemeten afwisselende winkelraam-vakken (y = 2.61..3.14 m) op Meentweg-gevel en Torenlaan-gevel!
   const borden = [
@@ -424,8 +421,8 @@ export function bouwBoekhandelBorden() {
     groep,
     zetNacht(nacht) {
       // Overdag fris oranje-oker, 's avonds warm ingetogen terracotta (via setHex/lerp in sRGB-gecorrigeerde ruimte!)
-      const cDag = new THREE.Color(0xffffff);
-      const cNacht = new THREE.Color(0xc8a484);
+      const cDag = new THREE.Color(0x0a1d26);
+      const cNacht = new THREE.Color(0xdfe0aa);
       mat.color.copy(cDag).lerp(cNacht, nacht);
     },
   };

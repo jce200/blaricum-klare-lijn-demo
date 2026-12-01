@@ -1896,8 +1896,10 @@ function bouwPorscheLeven(pData, rompMat, randMat, lijnMat, gloedTex) {
     kopKegels.push(kg);
   }
   const achterMat = new THREE.MeshBasicMaterial({ color: 0xc92c24, transparent: true, opacity: 0.0 });
-  const achterBalk = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.068), achterMat);
-  achterBalk.position.set(0, 0.575, -1.90);
+  // De lichtband van een 911 loopt over de hele breedte tussen de twee achterlichten, net boven de bumper. De balk
+  // zat 13 cm te hoog en was te smal (de eigenaar zag het op de proef: hij lag over de motorklep).
+  const achterBalk = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.085), achterMat);
+  achterBalk.position.set(0, 0.445, -1.90);
   achterBalk.rotation.y = Math.PI;
   achterBalk.renderOrder = 11;
   chassis.add(achterBalk);
@@ -2231,9 +2233,12 @@ const SHOTS = [
 // Getekende figuren: het beeld, de voet op de grond (x, y, z), de lengte in meters en de draai om de as
 // (0 = het vlak kijkt naar het zuiden).
 const FIGUREN = [
-  // De dame op de oversteek in de Torenlaan, vlak voor de kruising (B op het kaartje dat de eigenaar kreeg; nog
-  // door hem te bevestigen). Het vlak kijkt naar het zuidwesten, waar de auto vandaan komt; ze loopt naar rechts.
-  { beeld: 'figuren/dame-zij.png', plek: [-30.3, 0.08, 38.8], hoog: 1.70, draai: -45 },
+  // De dame op de oversteek vlak voor de kruising: midden op de vluchtheuvel (de stoep ligt daar op 12 cm), op
+  // weg naar de rijbaan waar de auto voor haar remt. Het vlak kijkt de auto tegemoet; ze loopt naar rechts.
+  // `wind`: de punt van de sjaal, het eind van de ceintuur en de achterpand van de jas bewegen licht (plek in het
+  // beeld van links en van onder, 0..1; de straal; de uitslag in meters; het tempo).
+  { beeld: 'figuren/dame-zij.png', plek: [-31.1, 0.12, 36.85], hoog: 1.70, draai: -28,
+    wind: [[0.22, 0.75, 0.13, 0.05, 0.030, 2.3], [0.70, 0.47, 0.07, 0.07, 0.026, 3.1], [0.13, 0.29, 0.13, 0.07, 0.018, 1.7]] },
 ];
 // ---- Het ochtendverhaal (de eigenaar, 1 december): één doorlopend shot langs een paar alledaagse dingen op een
 // ochtend in Blaricum. Bovenaanzicht van het zebrapad in de Torenlaan (bij Moeke), zakken naar de klinkers, de
@@ -2245,12 +2250,15 @@ if (OCHTEND) document.body.classList.add('ochtend');
 // De route van de auto: van het westen de Torenlaan in, over het zebrapad, tot zes meter voor de oversteek.
 const OCHTEND_ROUTE = new THREE.CatmullRomCurve3([
   // Rechts van de vluchtheuvel in het zebrapad (de zuidoostelijke rijbaan): de eerste versie reed er links langs.
-  [-104, 0, 82.5], [-90, 0, 78], [-80, 0, 75.9], [-71.0, 0, 72.15], [-60.6, 0, 63.75], [-51.5, 0, 56.4], [-44, 0, 50.6], [-37.5, 0, 44.6], [-35.1, 0, 42.9],
+  // Ook bij de oversteek voor de kruising ligt een vluchtheuvel (een strook stoep van 1,5 m breed tussen de twee
+  // rijbanen): de tweede versie reed daar recht overheen. De route buigt er nu rechts langs en eindigt met de neus
+  // anderhalve meter voor de oversteek.
+  [-104, 0, 82.5], [-90, 0, 78], [-80, 0, 75.9], [-70.9, 0, 72.4], [-60.6, 0, 63.75], [-51.5, 0, 56.4], [-44, 0, 51.5], [-37, 0, 48.2], [-34.2, 0, 46.1], [-32.04, 0, 42.08],
 ].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
 const OCHTEND_METERS = OCHTEND_ROUTE.getLength();
 // Waar de auto is (deel van de route) bij welke scrollstand: hij wacht buiten beeld, passeert de camera bij 0,215
-// (0,448 van de route = waar de camera op de weg ligt), en staat stil bij 0,60.
-const AUTO_SLEUTELS = [[0, 0], [0.14, 0], [0.215, 0.448], [0.50, 0.88], [0.60, 1], [1, 1]];
+// (0,431 van de route = waar de camera op de weg ligt), en staat stil bij 0,60.
+const AUTO_SLEUTELS = [[0, 0], [0.14, 0], [0.215, 0.431], [0.50, 0.88], [0.60, 1], [1, 1]];
 function autoDeel(u) {
   for (let i = 1; i < AUTO_SLEUTELS.length; i++) {
     const [u0, s0] = AUTO_SLEUTELS[i - 1], [u1, s1] = AUTO_SLEUTELS[i];
@@ -2273,9 +2281,9 @@ const OCHTEND_CAMERA = [
   { u: 0.16, oog: [-69.6, 0.09, 71.05], doel: [-53.6, 1.5, 58.3], op: [0, 1, 0], hoek: 40, rol: 0 },
   { u: 0.25, oog: [-69.6, 0.09, 71.05], doel: [-53.6, 1.5, 58.3], op: [0, 1, 0], hoek: 40, rol: 0 },
   { u: 0.33, oog: [-65.5, 1.2, 66.8], doel: [-50, 1.0, 54.8], op: [0, 1, 0], hoek: 36, rol: 0 },
-  { u: 0.50, oog: [-49.6, 1.5, 54.9], doel: [-37, 0.9, 44.3], op: [0, 1, 0], hoek: 34, rol: 0 },
-  { u: 0.62, oog: [-37.5, 1.2, 42.4], doel: [-30.3, 1.05, 38.8], op: [0, 1, 0], hoek: 32, rol: -7 },
-  { u: 0.72, oog: [-33.9, 0.7, 40.15], doel: [-30.3, 1.05, 38.8], op: [0, 1, 0], hoek: 30, rol: -12 },
+  { u: 0.50, oog: [-49.6, 1.5, 55.2], doel: [-36, 0.9, 45.6], op: [0, 1, 0], hoek: 34, rol: 0 },
+  { u: 0.62, oog: [-34.3, 1.2, 42.9], doel: [-31.1, 1.1, 36.85], op: [0, 1, 0], hoek: 32, rol: -7 },
+  { u: 0.72, oog: [-33.6, 0.7, 39.6], doel: [-31.1, 1.15, 36.85], op: [0, 1, 0], hoek: 30, rol: -12 },
   { u: 0.84, oog: [-35.0, 1.5, 33.0], doel: [-33.4, 1.0, 23.5], op: [0, 1, 0], hoek: 32, rol: 0 },
   { u: 1.00, oog: [-33.5, 1.04, 21.85], doel: [-33.0, 0.955, 21.05], op: [0, 1, 0], hoek: 22, rol: 0 },
 ];
@@ -2352,6 +2360,7 @@ function bouwKopje() {
   groep.position.set(-33.0, 0.912, 21.05);
   return groep;
 }
+const windFiguren = [];
 const titels = [];
 const titelDag = new THREE.Color(), titelNacht = new THREE.Color();
 const knipEl = document.getElementById('knip');
@@ -2738,11 +2747,30 @@ async function begin() {
     const tex = await new THREE.TextureLoader().loadAsync(f.beeld);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const breed = f.hoog * tex.image.width / tex.image.height;
-    const fig = new THREE.Mesh(new THREE.PlaneGeometry(breed, f.hoog),
+    const fig = new THREE.Mesh(new THREE.PlaneGeometry(breed, f.hoog, 24, 48),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.45, side: THREE.DoubleSide, fog: false, toneMapped: false }));
     fig.position.set(f.plek[0], f.plek[1] + f.hoog / 2, f.plek[2]);
     fig.rotation.y = f.draai * Math.PI / 180;
     scene.add(fig);
+    if (f.wind) {
+      // Ze staat stil in haar stap, maar de wind niet: een paar plekken van de tekening wapperen een paar
+      // centimeter, en het hele figuur wiegt een fractie. Loopt op de klok, niet op het scrollen.
+      const pos = fig.geometry.attributes.position, rust = pos.array.slice(), uv = fig.geometry.attributes.uv.array;
+      windFiguren.push((sec) => {
+        for (let i = 0; i < pos.count; i++) {
+          let dx = 0, dy = 0;
+          for (const [cu, cv, ru, rv, uit, tempo] of f.wind) {
+            const a = (uv[i * 2] - cu) / ru, b = (uv[i * 2 + 1] - cv) / rv, w = Math.exp(-a * a - b * b);
+            if (w < 0.01) continue;
+            const golf = Math.sin(sec * tempo + uv[i * 2] * 9 + uv[i * 2 + 1] * 5) + 0.45 * Math.sin(sec * tempo * 2.3 + uv[i * 2 + 1] * 11);
+            dx += w * uit * golf; dy += w * uit * 0.35 * Math.cos(sec * tempo * 0.8 + uv[i * 2] * 7);
+          }
+          pos.array[i * 3] = rust[i * 3] + dx; pos.array[i * 3 + 1] = rust[i * 3 + 1] + dy;
+        }
+        pos.needsUpdate = true;
+        fig.rotation.z = 0.005 * Math.sin(sec * 0.8);
+      });
+    }
     const vlek = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24),
       new THREE.MeshBasicMaterial({ color: 0x0a1d26, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     vlek.rotation.x = -Math.PI / 2; vlek.scale.set(breed * 0.95, 0.42, 1);
@@ -3033,6 +3061,7 @@ async function begin() {
   renderer.setAnimationLoop((nu) => {
     const sec = isAfdruk ? 0 : nu * 0.001;
     LICHT.uTijd.value = sec;
+    for (const wind of windFiguren) wind(sec);
     if (!isAfdruk && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       for (let i = 0; i < wolken.length; i++) {
         wolken[i].position.x = wolkBasis[i][0] + Math.sin(sec * 0.012 + i) * 38;
