@@ -2263,12 +2263,14 @@ const SHOTS = [
 // Getekende figuren: het beeld, de voet op de grond (x, y, z), de lengte in meters en de draai om de as
 // (0 = het vlak kijkt naar het zuiden).
 const FIGUREN = [
-  // De dame op de oversteek vlak voor de kruising: midden op de vluchtheuvel (de stoep ligt daar op 12 cm), op
-  // weg naar de rijbaan waar de auto voor haar remt. Het vlak kijkt de auto tegemoet; ze loopt naar rechts.
-  // `wind`: de punt van de sjaal, het eind van de ceintuur en de achterpand van de jas bewegen licht (plek in het
-  // beeld van links en van onder, 0..1; de straal; de uitslag in meters; het tempo).
-  { beeld: 'figuren/dame-zij.png', plek: [-31.1, 0.12, 36.85], hoog: 1.70, draai: -28,
-    wind: [[0.22, 0.75, 0.13, 0.05, 0.030, 2.3], [0.70, 0.47, 0.07, 0.07, 0.026, 3.1], [0.13, 0.29, 0.13, 0.07, 0.018, 1.7]] },
+  // De dame op de oversteek vlak voor de kruising: op de vluchtheuvel (de stoep ligt daar op 12 cm), op weg
+  // naar de rijbaan waar de auto voor haar remt. Het vlak kijkt de auto tegemoet; ze loopt naar rechts.
+  // `loop`: ze zet twee stappen. Het beeld is een vel van 18 getekende standen (één loopcyclus, uit een video die
+  // de eigenaar van de tekening liet maken; ze loopt daarin op de plaats). De stand en de plek hangen allebei aan
+  // het scrollen (`van`..`tot`), net als de auto: zo glijden de voeten niet en staat ze stil als de bezoeker stilstaat.
+  // `pas`: de meters van één cyclus. Een cel is ruimer dan het figuur: 1,79 m hoog voor een vrouw van 1,70 m.
+  { beeld: 'figuren/dame-loop.webp', plek: [-31.1, 0.08, 36.85], hoog: 1.79, draai: -28,
+    loop: { kolommen: 6, rijen: 3, n: 18, van: 0.585, tot: 0.675, cycli: 1, pas: 1.3 } },
   // De krantenlezer op het terras van Chapeau: op de stoel aan de westkant van de eerste tafel, met zijn gezicht
   // naar de straat. De camera van het slotbeeld staat op de stoep en kijkt over de heg: die dekt zijn benen af
   // (de tekening hield op bij de knieën; de bijgetekende onderbenen zijn zo niet meer te zien). Het vlak staat
@@ -2556,7 +2558,7 @@ function bouwTerras() {
   return groep;
 }
 const titelEl = document.getElementById('openingstitel');
-const windFiguren = [];
+const windFiguren = [], stapFiguren = [];
 const titels = [];
 const titelDag = new THREE.Color(), titelNacht = new THREE.Color();
 const knipEl = document.getElementById('knip');
@@ -2811,6 +2813,7 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
       porsche.zetMotorLicht(0);
       porsche.zetVrij(tmpOog, tmpDoel, deel * OCHTEND_METERS, rem);
       if (blaadjes) blaadjes.zet(u);
+      for (const stap of stapFiguren) stap(u);
     } else {
       porsche.zetIntroStand(pT);
       porsche.uitlaatGroep.visible = false;
@@ -2964,7 +2967,9 @@ async function begin() {
       tex = new THREE.CanvasTexture(c);
     }
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const breed = f.hoog * tex.image.width / tex.image.height;
+    const L = f.loop;
+    if (L) tex.repeat.set(1 / L.kolommen, 1 / L.rijen);
+    const breed = f.hoog * (tex.image.width / (L ? L.kolommen : 1)) / (tex.image.height / (L ? L.rijen : 1));
     const fig = new THREE.Mesh(new THREE.PlaneGeometry(breed, f.hoog, 24, 48),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.45, side: THREE.DoubleSide, fog: false, toneMapped: false }));
     fig.position.set(f.plek[0], f.plek[1] + f.hoog / 2, f.plek[2]);
@@ -3003,6 +3008,18 @@ async function begin() {
     vlek.rotation.x = -Math.PI / 2; vlek.scale.set(breed * 0.95, 0.42, 1);
     vlek.position.set(f.plek[0] + 0.12, f.plek[1] + 0.02, f.plek[2] + 0.1);
     if (f.vlek !== false) scene.add(vlek);
+    if (L) {
+      const hoek = f.draai * Math.PI / 180, rx = Math.cos(hoek), rz = -Math.sin(hoek), weg = L.cycli * L.pas;
+      const stap = (u) => {
+        const p = Math.max(0, Math.min(1, (u - L.van) / (L.tot - L.van)));
+        const k = Math.min(L.n * L.cycli - 1, Math.floor(p * L.cycli * L.n)) % L.n;
+        tex.offset.set((k % L.kolommen) / L.kolommen, 1 - (Math.floor(k / L.kolommen) + 1) / L.rijen);
+        const m = (p - 0.5) * weg;
+        fig.position.x = f.plek[0] + rx * m; fig.position.z = f.plek[2] + rz * m;
+        vlek.position.x = fig.position.x + 0.12; vlek.position.z = fig.position.z + 0.1;
+      };
+      stap(0); stapFiguren.push(stap);
+    }
   }
 
   scene.add(bouwTerras());
