@@ -1898,12 +1898,17 @@ function bouwPorscheLeven(pData, rompMat, randMat, lijnMat, gloedTex) {
     kopKegels.push(kg);
   }
   const achterMat = new THREE.MeshBasicMaterial({ color: 0xc92c24, transparent: true, opacity: 0.0 });
-  // De lichtband van een 911 loopt over de hele breedte tussen de twee achterlichten, net boven de bumper. De balk
-  // zat 13 cm te hoog en was te smal (de eigenaar zag het op de proef: hij lag over de motorklep).
-  const achterBalk = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.085), achterMat);
-  achterBalk.position.set(0, 0.445, -1.90);
-  achterBalk.rotation.y = Math.PI;
-  achterBalk.renderOrder = 11;
+  // De remlichten: twee losse lampen, links en rechts in de band onder de motorklep (de eigenaar stuurde een foto
+  // van een 911: geen balk over de hele breedte). Gemeten aan het model: de band zit op 52 tot 60 cm hoogte, de
+  // lampen op 45 tot 74 cm uit het midden, en de hoek van de auto wijkt daar 16 graden terug.
+  const achterBalk = new THREE.Group();
+  for (const kant of [-1, 1]) {
+    const lamp = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.07), achterMat);
+    lamp.position.set(kant * 0.595, 0.56, -1.872);
+    lamp.rotation.y = kant * (Math.PI - 0.28);
+    lamp.renderOrder = 11;
+    achterBalk.add(lamp);
+  }
   chassis.add(achterBalk);
 
   // 100% op de kaart geverifieerde route pal midden over het asfalt + vloeiende, volledig natuurlijke inrit op het erf!
@@ -2255,7 +2260,10 @@ const OCHTEND_ROUTE = new THREE.CatmullRomCurve3([
   // Ook bij de oversteek voor de kruising ligt een vluchtheuvel (een strook stoep van 1,5 m breed tussen de twee
   // rijbanen): de tweede versie reed daar recht overheen. De route buigt er nu rechts langs en eindigt met de neus
   // anderhalve meter voor de oversteek.
-  [-104, 0, 82.5], [-90, 0, 78], [-80, 0, 75.9], [-70.9, 0, 72.4], [-60.6, 0, 63.75], [-51.5, 0, 56.4], [-44, 0, 51.5], [-37, 0, 48.2], [-34.2, 0, 46.1], [-32.04, 0, 42.08],
+  // De derde versie reed over de middenstreep van de Torenlaan en schoof voor de oversteek naar de rand (de
+  // eigenaar: "asociaal"). Hij houdt nu het midden van zijn rechterrijbaan: 1,7 m rechts van de onderbroken
+  // streep, en bij de vluchtheuvel midden tussen de heuvel en de berm.
+  [-104, 0, 81.6], [-90, 0, 77.6], [-80, 0, 75.6], [-70.9, 0, 72.4], [-63.4, 0, 67.1], [-53.9, 0, 60.0], [-45.9, 0, 53.7], [-39.4, 0, 48.1], [-35.6, 0, 46.4], [-33.2, 0, 44.2], [-32.04, 0, 42.08],
 ].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
 const OCHTEND_METERS = OCHTEND_ROUTE.getLength();
 // Waar de auto is (deel van de route) bij welke scrollstand: hij wacht buiten beeld, passeert de camera bij 0,215
@@ -2279,11 +2287,11 @@ const NO = [0.82, 0, -0.57];      // de rijrichting van de Torenlaan: in het bov
 const OCHTEND_CAMERA = [
   { u: 0.00, oog: [-72.3, 30, 70.0], doel: [-72.2, 0, 69.9], op: NO, hoek: 34, rol: 0 },
   { u: 0.07, oog: [-72.0, 17, 70.2], doel: [-71.9, 0, 70.1], op: NO, hoek: 34, rol: 0 },
-  { u: 0.13, oog: [-70.9, 3.0, 72.0], doel: [-64.6, 0.8, 67.0], op: [0, 1, 0], hoek: 36, rol: 0 },
-  { u: 0.16, oog: [-69.6, 0.09, 71.05], doel: [-53.6, 1.5, 58.3], op: [0, 1, 0], hoek: 40, rol: 0 },
-  { u: 0.25, oog: [-69.6, 0.09, 71.05], doel: [-53.6, 1.5, 58.3], op: [0, 1, 0], hoek: 40, rol: 0 },
-  { u: 0.33, oog: [-65.5, 1.2, 66.8], doel: [-50, 1.0, 54.8], op: [0, 1, 0], hoek: 36, rol: 0 },
-  { u: 0.50, oog: [-49.6, 1.5, 55.2], doel: [-36, 0.9, 45.6], op: [0, 1, 0], hoek: 34, rol: 0 },
+  { u: 0.13, oog: [-70.8, 3.0, 72.3], doel: [-64.4, 0.8, 67.8], op: [0, 1, 0], hoek: 36, rol: 0 },
+  { u: 0.16, oog: [-69.45, 0.09, 71.35], doel: [-53.9, 1.5, 60.0], op: [0, 1, 0], hoek: 40, rol: 0 },
+  { u: 0.25, oog: [-69.45, 0.09, 71.35], doel: [-53.9, 1.5, 60.0], op: [0, 1, 0], hoek: 40, rol: 0 },
+  { u: 0.33, oog: [-64.8, 1.2, 68.1], doel: [-50, 1.0, 57.0], op: [0, 1, 0], hoek: 36, rol: 0 },
+  { u: 0.50, oog: [-49.6, 1.5, 56.7], doel: [-36, 0.9, 46.6], op: [0, 1, 0], hoek: 34, rol: 0 },
   { u: 0.62, oog: [-34.3, 1.2, 42.9], doel: [-31.1, 1.1, 36.85], op: [0, 1, 0], hoek: 32, rol: -7 },
   { u: 0.72, oog: [-33.6, 0.7, 39.6], doel: [-31.1, 1.15, 36.85], op: [0, 1, 0], hoek: 30, rol: -12 },
   { u: 0.84, oog: [-35.0, 1.5, 33.0], doel: [-33.4, 1.0, 23.5], op: [0, 1, 0], hoek: 32, rol: 0 },
