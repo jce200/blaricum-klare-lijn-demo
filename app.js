@@ -53,6 +53,10 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobiel ? 1.5 : 2
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.12, 4000);
 const stuur = new OrbitControls(camera, doek);
+// OrbitControls zet op het doek dat de browser geen enkele veeg zelf mag afhandelen. Dat is goed bij vrij
+// rondkijken, maar in het scrollverhaal kon je daardoor op een telefoon niet scrollen: het doek vult het scherm
+// en at elke veeg op. In het verhaal mag de browser dus verticaal scrollen; alleen in Vrij 3D is het doek de baas.
+doek.style.touchAction = 'pan-y';
 stuur.enableDamping = true;
 stuur.dampingFactor = 0.08;
 stuur.maxPolarAngle = Math.PI * 0.497;
@@ -2175,7 +2179,14 @@ const slotVrijKnop = document.getElementById('slot-vrij-knop');
 const vrijTijdNav = document.getElementById('vrij-tijd-nav');
 const cartoucheEl = document.getElementById('cartouche');
 
-const hoekVoorScherm = (h) => (camera.aspect < 1 ? Math.min(62, h + 14) : h);
+// Op een staand scherm (telefoon) is het beeld beeldvullend en zonder filmbalken. De hoek van een shot is voor een
+// liggend beeld gekozen; staand zou je links en rechts bijna niets zien. In het ochtendverhaal houdt het staande
+// beeld daarom de breedte van een bijna vierkant kader (1,15:1) en ziet het erboven en eronder meer.
+const hoekVoorScherm = (h) => {
+  if (camera.aspect >= 1) return h;
+  if (!OCHTEND) return Math.min(62, h + 14);
+  return Math.min(76, 2 * Math.atan(Math.tan(h * Math.PI / 360) * 1.15 / camera.aspect) * 180 / Math.PI);
+};
 const smooth01 = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 
 // ---- Eén dag in Blaricum (scroll-gestuurd: 09:00 -> 16:00 -> 20:30 -> 22:00, geen 3D-figuren!)
@@ -2866,6 +2877,7 @@ function zetModus(nieuweModus) {
   document.body.dataset.modus = modus;
   const isVrij = modus === 'vrij';
   stuur.enabled = isVrij;
+  doek.style.touchAction = isVrij ? 'none' : 'pan-y';
   if (isVrij) { camera.up.set(0, 1, 0); camera.near = 0.12; }      // het scrollverhaal kan de camera gekanteld achterlaten
   if (vrijTijdNav) vrijTijdNav.hidden = !isVrij;
   if (cartoucheEl) cartoucheEl.hidden = !isVrij || isAfdruk;
