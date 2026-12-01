@@ -2009,6 +2009,18 @@ function bouwPorscheLeven(pData, rompMat, randMat, lijnMat, gloedTex) {
 
   return {
     group, uitlaatGroep, route,
+    // Vrij neerzetten (het ochtendverhaal heeft een eigen route): plek, een punt vooruit, afgelegde meters voor de
+    // wielen, en hoe hard hij remt (0..1: de neus duikt en de remlichten branden).
+    zetVrij(plek, vooruit, meters, rem) {
+      group.position.copy(plek);
+      group.lookAt(vooruit);
+      chassis.rotation.z = 0;
+      chassis.rotation.x = 0.052 * rem;
+      for (const w of wielGroepen) { w.rolG.rotation.x = meters / WIEL_STRAAL; if (w.voor) w.stuurG.rotation.y = 0; }
+      group.updateMatrixWorld(true);
+      uitlaatGroep.visible = false;
+      achterMat.opacity = 0.95 * rem;
+    },
     zetIntroStand(tNorm) {
       const u = voortgang(tNorm);
       const uPrev = voortgang(Math.max(0, tNorm - 0.015));
@@ -2220,6 +2232,123 @@ const FIGUREN = [
   // door hem te bevestigen). Het vlak kijkt naar het zuidwesten, waar de auto vandaan komt; ze loopt naar rechts.
   { beeld: 'figuren/dame-zij.png', plek: [-30.3, 0.08, 38.8], hoog: 1.70, draai: -45 },
 ];
+// ---- Het ochtendverhaal (de eigenaar, 1 december): één doorlopend shot langs een paar alledaagse dingen op een
+// ochtend in Blaricum. Bovenaanzicht van het zebrapad in de Torenlaan (bij Moeke), zakken naar de klinkers, de
+// Porsche rijdt over de camera heen en jaagt blaadjes op, remt hard voor een dame op de oversteek vlak voor de
+// kruising, en de camera eindigt bij een kop koffie op het terras van Chapeau. Het scrollen is de tijd.
+// ?verhaal=film toont de vier gemonteerde shots van de vorige proef.
+const OCHTEND = vraag.get('verhaal') !== 'film';
+if (OCHTEND) document.body.classList.add('ochtend');
+// De route van de auto: van het westen de Torenlaan in, over het zebrapad, tot zes meter voor de oversteek.
+const OCHTEND_ROUTE = new THREE.CatmullRomCurve3([
+  // Rechts van de vluchtheuvel in het zebrapad (de zuidoostelijke rijbaan): de eerste versie reed er links langs.
+  [-104, 0, 82.5], [-90, 0, 78], [-80, 0, 75.9], [-71.0, 0, 72.15], [-60.6, 0, 63.75], [-51.5, 0, 56.4], [-44, 0, 50.6], [-37.5, 0, 44.6], [-35.1, 0, 42.9],
+].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
+const OCHTEND_METERS = OCHTEND_ROUTE.getLength();
+// Waar de auto is (deel van de route) bij welke scrollstand: hij wacht buiten beeld, passeert de camera bij 0,215
+// (0,448 van de route = waar de camera op de weg ligt), en staat stil bij 0,60.
+const AUTO_SLEUTELS = [[0, 0], [0.14, 0], [0.215, 0.448], [0.50, 0.88], [0.60, 1], [1, 1]];
+function autoDeel(u) {
+  for (let i = 1; i < AUTO_SLEUTELS.length; i++) {
+    const [u0, s0] = AUTO_SLEUTELS[i - 1], [u1, s1] = AUTO_SLEUTELS[i];
+    if (u <= u1) {
+      let t = (u - u0) / (u1 - u0);
+      if (i === 2) t = t * t * (2 - t);                 // optrekken
+      if (i === 4) t = 1 - (1 - t) * (1 - t);           // hard remmen: snel binnen, het laatste stuk kort
+      return s0 + (s1 - s0) * t;
+    }
+  }
+  return 1;
+}
+// De camera: sleutelstanden op het scrollen. oog, doel, wat boven is in beeld, de lens (graden) en de kanteling
+// (graden; een scheve horizon bij de dame). Elk stuk ertussen is tegen de hoogtekaart gelegd.
+const NO = [0.82, 0, -0.57];      // de rijrichting van de Torenlaan: in het bovenaanzicht loopt de weg omhoog in beeld
+const OCHTEND_CAMERA = [
+  { u: 0.00, oog: [-72.3, 30, 70.0], doel: [-72.2, 0, 69.9], op: NO, hoek: 34, rol: 0 },
+  { u: 0.07, oog: [-72.0, 17, 70.2], doel: [-71.9, 0, 70.1], op: NO, hoek: 34, rol: 0 },
+  { u: 0.13, oog: [-70.9, 3.0, 72.0], doel: [-64.6, 0.8, 67.0], op: [0, 1, 0], hoek: 36, rol: 0 },
+  { u: 0.16, oog: [-69.6, 0.09, 71.05], doel: [-53.6, 1.5, 58.3], op: [0, 1, 0], hoek: 40, rol: 0 },
+  { u: 0.25, oog: [-69.6, 0.09, 71.05], doel: [-53.6, 1.5, 58.3], op: [0, 1, 0], hoek: 40, rol: 0 },
+  { u: 0.33, oog: [-65.5, 1.2, 66.8], doel: [-50, 1.0, 54.8], op: [0, 1, 0], hoek: 36, rol: 0 },
+  { u: 0.50, oog: [-49.6, 1.5, 54.9], doel: [-37, 0.9, 44.3], op: [0, 1, 0], hoek: 34, rol: 0 },
+  { u: 0.62, oog: [-37.5, 1.2, 42.4], doel: [-30.3, 1.05, 38.8], op: [0, 1, 0], hoek: 32, rol: -7 },
+  { u: 0.72, oog: [-33.9, 0.7, 40.15], doel: [-30.3, 1.05, 38.8], op: [0, 1, 0], hoek: 30, rol: -12 },
+  { u: 0.84, oog: [-35.0, 1.5, 33.0], doel: [-33.4, 1.0, 23.5], op: [0, 1, 0], hoek: 32, rol: 0 },
+  { u: 1.00, oog: [-33.5, 1.04, 21.85], doel: [-33.0, 0.955, 21.05], op: [0, 1, 0], hoek: 22, rol: 0 },
+];
+const OCHTEND_OOG = new THREE.CatmullRomCurve3(OCHTEND_CAMERA.map((k) => new THREE.Vector3(...k.oog)), false, 'catmullrom', 0.5);
+const OCHTEND_DOEL = new THREE.CatmullRomCurve3(OCHTEND_CAMERA.map((k) => new THREE.Vector3(...k.doel)), false, 'catmullrom', 0.5);
+const ochtendOp = new THREE.Vector3(), ochtendA = new THREE.Vector3(), ochtendB = new THREE.Vector3();
+function ochtendCamera(u, oog, doel) {
+  const K = OCHTEND_CAMERA;
+  let i = 1;
+  while (i < K.length - 1 && u > K[i].u) i++;
+  const a = K[i - 1], b = K[i];
+  const t = Math.max(0, Math.min(1, (u - a.u) / (b.u - a.u)));
+  const zacht = t * t * (3 - 2 * t);
+  const langs = (i - 1 + t) / (K.length - 1);
+  OCHTEND_OOG.getPoint(langs, oog);
+  OCHTEND_DOEL.getPoint(langs, doel);
+  // Waar de camera stil ligt (twee gelijke standen) mag de kromme niet doorzwaaien.
+  if (a.oog[0] === b.oog[0] && a.oog[1] === b.oog[1] && a.oog[2] === b.oog[2]) { oog.set(...a.oog); doel.set(...a.doel); }
+  if (oog.y < 0.07) oog.y = 0.07;
+  ochtendOp.set(...a.op).lerp(ochtendA.set(...b.op), zacht).normalize();
+  return { hoek: a.hoek + (b.hoek - a.hoek) * zacht, rol: (a.rol + (b.rol - a.rol) * zacht) * Math.PI / 180 };
+}
+// Blaadjes op de Torenlaan: ze liggen op de weg, vliegen op als de auto erlangs is en dwarrelen terug. Elk blad
+// heeft een vaste plek langs de route; `uOp` is de scrollstand waarop de auto daar passeert.
+let blaadjes = null;
+function bouwBlaadjes() {
+  const N = 46, groep = new THREE.Group(), lijst = [];
+  const vorm = new THREE.Shape();
+  vorm.moveTo(0, -0.07); vorm.quadraticCurveTo(0.055, -0.02, 0, 0.08); vorm.quadraticCurveTo(-0.055, -0.02, 0, -0.07);
+  const geo = new THREE.ShapeGeometry(vorm, 4);
+  let zaad = 9; const kans = () => (zaad = (zaad * 16807) % 2147483647) / 2147483647;
+  const p = new THREE.Vector3(), q = new THREE.Vector3();
+  for (let i = 0; i < N; i++) {
+    // Vanaf een eind voorbij de camera tot vlak voor de oversteek: een blad dat tien centimeter voor de lens ligt,
+    // vult het halve beeld.
+    const deel = 0.53 + 0.40 * kans();
+    OCHTEND_ROUTE.getPointAt(deel, p); OCHTEND_ROUTE.getPointAt(Math.min(1, deel + 0.005), q);
+    const rx = q.x - p.x, rz = q.z - p.z, rl = Math.hypot(rx, rz) || 1;
+    const opzij = (kans() - 0.5) * 3.4;
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: kans() < 0.5 ? 0xf3a83c : 0xc8802f, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+    // de scrollstand waarop de auto dit blad passeert
+    let u0 = 0.14, u1 = 0.60;
+    for (let k = 0; k < 24; k++) { const m = (u0 + u1) / 2; if (autoDeel(m) < deel) u0 = m; else u1 = m; }
+    lijst.push({ mesh, x: p.x - rz / rl * opzij, z: p.z + rx / rl * opzij, rx: rx / rl, rz: rz / rl, uOp: u1,
+      hoog: 0.35 + 0.95 * kans(), mee: 1.2 + 2.6 * kans(), zwaai: (kans() - 0.5) * 1.6, draai: 4 + 9 * kans(), fase: kans() * 6.28, duur: 0.045 + 0.04 * kans() });
+    groep.add(mesh);
+  }
+  return { groep, zet(u) {
+    for (const b of lijst) {
+      const t = Math.max(0, Math.min(1, (u - b.uOp) / b.duur));      // 0 ligt nog, 1 ligt weer
+      const boog = Math.sin(Math.PI * t) * (1 - 0.35 * t);
+      const ver = 1 - (1 - t) * (1 - t);
+      b.mesh.position.set(b.x + b.rx * b.mee * ver - b.rz * b.zwaai * ver, 0.11 + b.hoog * boog, b.z + b.rz * b.mee * ver + b.rx * b.zwaai * ver);
+      const los = t > 0 && t < 1 ? 1 : 0;
+      b.mesh.rotation.set(-Math.PI / 2 + los * Math.sin(b.fase + t * b.draai) * 1.3, b.fase + t * b.draai * 0.6, los * Math.cos(b.fase + t * b.draai * 1.3) * 1.1);
+    }
+  } };
+}
+// Het kopje op het terras: een kop, een schotel en drie lijntjes damp, als eenvoudige vormen met een inktlijn.
+function bouwKopje() {
+  const groep = new THREE.Group();
+  const vul = (kleur) => new THREE.MeshBasicMaterial({ color: kleur, fog: false, toneMapped: false });
+  const rand = new THREE.LineBasicMaterial({ color: 0x0a1d26 });
+  const deel = (geo, kleur, y) => { const m = new THREE.Mesh(geo, vul(kleur)); m.position.y = y; m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), rand)); groep.add(m); return m; };
+  deel(new THREE.CylinderGeometry(0.075, 0.05, 0.012, 28), 0xdfe0aa, 0.006);                 // schotel
+  deel(new THREE.CylinderGeometry(0.038, 0.027, 0.055, 24, 1, true), 0xdfe0aa, 0.04);        // kop
+  deel(new THREE.CircleGeometry(0.035, 24).rotateX(-Math.PI / 2), 0x1d4753, 0.062);          // koffie
+  const oor = deel(new THREE.TorusGeometry(0.018, 0.005, 6, 14, Math.PI), 0xdfe0aa, 0.04);
+  oor.rotation.z = -Math.PI / 2; oor.position.x = 0.04;
+  for (let i = 0; i < 3; i++) {                                                               // damp
+    const pts = []; for (let k = 0; k <= 10; k++) pts.push(new THREE.Vector3((i - 1) * 0.016 + Math.sin(k * 0.9 + i * 2) * 0.008, 0.075 + k * 0.011, Math.cos(k * 0.7 + i) * 0.006));
+    groep.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x4f8480 })));
+  }
+  groep.position.set(-33.0, 0.912, 21.05);
+  return groep;
+}
 const titels = [];
 const titelDag = new THREE.Color(), titelNacht = new THREE.Color();
 const knipEl = document.getElementById('knip');
@@ -2373,13 +2502,14 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
   const f = si >= 3 ? 1 : sf * 0.45 + (si === 2 ? 0 : 0);
   const e = f < 0.5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
 
-  const stA = si >= 3 ? dagStaten[2] : dagStaten[si];
-  const stB = si >= 3 ? dagStaten[3] : dagStaten[si + 1];
+  // Het ochtendverhaal speelt in één licht: de ochtend.
+  const stA = OCHTEND ? dagStaten[0] : (si >= 3 ? dagStaten[2] : dagStaten[si]);
+  const stB = OCHTEND ? dagStaten[0] : (si >= 3 ? dagStaten[3] : dagStaten[si + 1]);
   const stapA = DAG_STAPPEN[seg];
   const stapB = DAG_STAPPEN[seg + 1];
 
   // 1. Halverlichting alleen bij 22:00 (laatste hoofdstuk)
-  gangLichtAan = smooth01((u - 0.78) / 0.18);
+  gangLichtAan = OCHTEND ? 0 : smooth01((u - 0.78) / 0.18);
 
   // 2. Licht, palet, lucht en nevel vloeiend interpoleren
   pasKleurToe(stA, stB, f);
@@ -2420,6 +2550,8 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
   // Binnen een shot één langzame, rechte camerabeweging (kraan, rijder of inrijden), gelijkmatig met het scrollen.
   tmpOog.lerpVectors(shot.oog[0], shot.oog[1], sf);
   tmpDoel.lerpVectors(shot.doel[0], shot.doel[1], sf);
+  let ochtend = null;
+  if (OCHTEND) ochtend = ochtendCamera(u, tmpOog, tmpDoel);
 
   tmpVooruit.subVectors(tmpDoel, tmpOog).normalize();
   tmpRechts.crossVectors(tmpVooruit, tmpUp).normalize();
@@ -2429,19 +2561,27 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
   stuur.target.copy(tmpDoel)
     .addScaledVector(tmpRechts, parX * 0.14)
     .addScaledVector(tmpUp, -parY * 0.06);
-  houdCameraVrij(camera.position, stuur.target);      // vangnet: ook met de muis opzij niet in een gevel
-  camera.fov = hoekVoorScherm(shot.hoek[0] + (shot.hoek[1] - shot.hoek[0]) * sf);
+  if (!OCHTEND) houdCameraVrij(camera.position, stuur.target);      // vangnet: ook met de muis opzij niet in een gevel
+  camera.fov = hoekVoorScherm(ochtend ? ochtend.hoek : shot.hoek[0] + (shot.hoek[1] - shot.hoek[0]) * sf);
+  // In het scrollverhaal richt de code de camera zelf (niet de besturing van het vrije rondkijken: die tilt een
+  // camera die van laag omhoog kijkt stil op, en kent geen bovenaanzicht of scheve horizon).
+  camera.up.copy(ochtend ? ochtendOp : tmpUp);
+  camera.lookAt(stuur.target);
+  if (ochtend && ochtend.rol) camera.rotateZ(ochtend.rol);
+  // Onder de auto ligt de lens op 9 cm: het voorvlak moet dan dichterbij dan de gewone 12 cm.
+  camera.near = OCHTEND && camera.position.y < 0.6 ? 0.03 : 0.12;
   // De las: het beeld zakt heel kort weg in de inkt en komt terug op het volgende shot.
   if (knipEl) {
     const las = Math.abs(u * SHOTS.length - Math.round(u * SHOTS.length)) / SHOTS.length;
     const bijLas = Math.round(u * SHOTS.length) > 0 && Math.round(u * SHOTS.length) < SHOTS.length;
     const dek = bijLas ? Math.max(0, 1 - las / 0.010) : 0;
-    if (knipEl._dek !== dek) { knipEl._dek = dek; knipEl.style.opacity = dek.toFixed(3); }
+    if (OCHTEND) { if (knipEl._dek) { knipEl._dek = 0; knipEl.style.opacity = '0'; } }
+    else if (knipEl._dek !== dek) { knipEl._dek = dek; knipEl.style.opacity = dek.toFixed(3); }
   }
   // De titels staan in het dorp: alleen die van dit shot, en hij komt op na de las.
   for (let i = 0; i < titels.length; i++) {
     const t = titels[i];
-    t.visible = i === si && modus === 'scroll';
+    t.visible = i === si && modus === 'scroll' && !OCHTEND;
     if (!t.visible) continue;
     const op = smooth01((sf - 0.03) / 0.2);
     t.material.opacity = op;
@@ -2456,9 +2596,18 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
     porsche.group.visible = true;
     const pT = shot.porsche[0] + (shot.porsche[1] - shot.porsche[0]) * sf;
     const kop = shot.kop * LICHT.uBrandt.value;
-    porsche.zetIntroStand(pT);
-    porsche.uitlaatGroep.visible = false;
-    porsche.zetMotorLicht(kop);
+    if (OCHTEND) {
+      const deel = autoDeel(u), rem = smooth01((u - 0.50) / 0.05) * (1 - smooth01((u - 0.60) / 0.03));
+      OCHTEND_ROUTE.getPointAt(Math.max(0.0005, Math.min(0.9985, deel)), tmpOog);
+      OCHTEND_ROUTE.getPointAt(Math.max(0.002, Math.min(1, deel + 0.0015)), tmpDoel);
+      porsche.zetMotorLicht(0);
+      porsche.zetVrij(tmpOog, tmpDoel, deel * OCHTEND_METERS, rem);
+      if (blaadjes) blaadjes.zet(u);
+    } else {
+      porsche.zetIntroStand(pT);
+      porsche.uitlaatGroep.visible = false;
+      porsche.zetMotorLicht(kop);
+    }
   }
   if (intercom) intercom.zetStaat(br, 0, 0, gangLichtAan, -1);
 
@@ -2597,6 +2746,8 @@ async function begin() {
     vlek.position.set(f.plek[0] + 0.12, f.plek[1] + 0.02, f.plek[2] + 0.1);
     scene.add(vlek);
   }
+
+  if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); scene.add(bouwKopje()); }
 
   // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
   try { HK.data = await laad('hoogte.bin', Uint8Array); } catch (fout) { console.warn('Geen hoogtekaart: de camera wordt niet tegengehouden.'); }
@@ -2842,7 +2993,7 @@ async function begin() {
   melding.hidden = true;
   const renderNu = () => {
     if (SLAG) slagKaart();
-    stuur.update();
+    if (modus === 'vrij') stuur.update();
     const uPxVal = camera.projectionMatrix.elements[5] * lijn.material.uniforms.uRes.value.y * 0.5;
     lijn.material.uniforms.uPx.value = uPxVal;
     if (pLijnMat) pLijnMat.uniforms.uPx.value = uPxVal;
@@ -2908,7 +3059,7 @@ async function begin() {
       }
     }
 
-    stuur.update();
+    if (modus === 'vrij') { camera.up.set(0, 1, 0); stuur.update(); }
     if (modus === 'vrij' && houdCameraVrij(camera.position, stuur.target)) camera.lookAt(stuur.target);
     if (SLAG && modus === 'vrij' && !reis && beelden % 20 === 0) {
       const wil = Math.min(280, Math.max(55, camera.position.distanceTo(stuur.target) * 1.25));

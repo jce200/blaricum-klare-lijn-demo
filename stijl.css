@@ -314,3 +314,7 @@ body[data-modus="vrij"] .knip { display: none; }
   html { scroll-behavior: auto; }
   .klok button, .balk-acties button, .knop-primair, .knop-lijn { transition: none; }
 }
+
+/* Het ochtendverhaal: geen bijschriften; alleen het beeld. De delen houden hun hoogte, want die is de scrollweg. */
+body.ochtend .zin { display: none; }
+body.ochtend .hoofdstuk { min-height: 260svh; }
