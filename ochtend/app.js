@@ -1755,6 +1755,8 @@ function schoonAchtergevelLijnen(lPos, lN, lEig) {
         weg = true;
       }
     }
+    // 5. De lijnen van de oude tafels en stoelen op het terras van Chapeau (vervangen door bouwTerras)
+    if (!weg && segLen < 2.2 && opTerrasMeubel(mx, my, mz)) weg = true;
     if (!weg) { houd[i] = 1; aantal++; }
   }
   const nlPos = new Float32Array(aantal * 6), nlN = new Int8Array(aantal * 8), nlEig = new Float32Array(aantal * 3);
@@ -2357,7 +2359,124 @@ function bouwKopje() {
     const pts = []; for (let k = 0; k <= 10; k++) pts.push(new THREE.Vector3((i - 1) * 0.016 + Math.sin(k * 0.9 + i * 2) * 0.008, 0.075 + k * 0.011, Math.cos(k * 0.7 + i) * 0.006));
     groep.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x4f8480 })));
   }
-  groep.position.set(-33.0, 0.912, 21.05);
+  groep.position.set(-33.0, 0.901, 21.05);       // op het blad van de eerste tafel (vlonder 15 cm + 75 cm)
+  return groep;
+}
+// ---- Het terras van Chapeau. De tafels en stoelen uit het model waren rechte blokjes (de eigenaar: "te nep"); ze
+// gaan eruit en er komt een eigen terrasset voor in de plaats: een ronde tafel op één poot en bistrostoelen met
+// een gebogen rugleuning, dunne poten en een gevlochten zitting. Eigen vormen, geen aangeleverd model.
+// De plekken komen uit het model zelf (twintig tafels met elk drie stoelen; de draai is in graden, naar de tafel).
+const TERRAS_TAFELS = [[-33.1,21.0],[-35.0,23.8],[-37.0,26.3],[-40.0,30.4],[-43.4,31.7],[-46.25,37.75],[-38.75,33.75],[-46.5,34.25],[-50.25,39.0],[-42.5,37.0],[-35.5,21.25],[-49.25,18.0],[-44.0,16.25],[-41.25,34.25],[-47.25,16.0],[-48.5,36.5],[-50.75,16.0],[-38.0,20.25],[-36.75,30.25],[-43.75,34.25]];
+const TERRAS_STOELEN = [[-32.56,21.56,-136],[-32.97,20.23,-10],[-33.87,20.89,82],[-34.46,24.36,-136],[-34.87,23.03,-10],[-35.77,23.69,82],[-36.46,26.86,-136],[-36.87,25.53,-10],[-37.77,26.19,82],[-39.46,30.96,-136],[-39.87,29.63,-10],[-40.77,30.29,82],[-42.86,32.26,-136],[-43.27,30.93,-10],[-44.17,31.59,82],[-46.88,37.3,54],[-46.24,38.53,-179],[-45.47,37.72,-88],[-38.33,33.09,-33],[-39.53,33.8,93],[-38.68,34.53,-175],[-45.78,33.95,-67],[-47.17,33.85,59],[-46.88,34.93,150],[-50.2,39.78,-176],[-49.65,38.5,-50],[-50.77,38.42,42],[-42.91,37.66,148],[-41.72,36.94,-86],[-42.58,36.22,6],[-35.03,20.63,-37],[-36.28,21.24,89],[-35.49,22.03,-179],[-48.52,17.72,-69],[-49.9,17.58,57],[-49.65,18.67,149],[-44.53,15.68,43],[-44.15,17.01,169],[-43.23,16.38,-100],[-42.01,34.43,103],[-40.66,34.76,-131],[-40.76,33.64,-39],[-47.43,15.24,13],[-47.76,16.59,139],[-46.65,16.49,-129],[-48.47,37.28,-178],[-47.89,36.02,-52],[-49.0,35.9,40],[-50.87,15.23,9],[-51.31,16.55,135],[-50.19,16.54,-134],[-38.63,19.79,54],[-38.01,21.03,180],[-37.22,20.23,-89],[-37.5,30.46,106],[-36.14,30.73,-128],[-36.29,29.62,-36],[-44.45,34.59,116],[-43.06,34.61,-118],[-43.41,33.55,-26]];
+// Hier staat iets hogers tussen de tafels (een scherm, een paal): dat blijft staan.
+const TERRAS_BLIJFT = new Set([[-41.5,30.0],[-41.25,29.75],[-41.25,30.0],[-41.0,29.5],[-41.0,29.75],[-40.75,29.5],[-40.75,29.75],[-40.75,30.0],[-40.5,29.25],[-40.5,29.75],[-40.25,29.5],[-40.25,29.75],[-39.75,29.25],[-39.75,29.5],[-39.5,29.25],[-39.5,29.5],[-39.25,29.0],[-39.25,29.25],[-37.75,25.75],[-37.75,26.0],[-37.5,25.75],[-37.5,26.0]].map(([x, z]) => Math.round(x / 0.25) + ',' + Math.round(z / 0.25)));
+const terrasVloer = (i) => (i < 5 ? 0.15 : 0.035);      // de eerste vijf tafels staan op het vlonder tegen de gevel
+function opTerrasMeubel(x, y, z) {
+  if (y > 1.12 || x > -31.5 || x < -52.5 || z < 14 || z > 41) return false;
+  if (TERRAS_BLIJFT.has(Math.round(x / 0.25) + ',' + Math.round(z / 0.25))) return false;
+  for (const [tx, tz] of TERRAS_TAFELS) if (Math.hypot(x - tx, z - tz) < 1.2) return true;
+  return false;
+}
+// De vlakken van de oude meubels uit het model halen (hout, zwart en kalkwit, lager dan 1,12 m, bij een tafel).
+function zonderTerrasmeubels(vPos, vVak, id) {
+  const n = vPos.length / 9, houd = new Uint8Array(n);
+  let aantal = 0;
+  for (let t = 0; t < n; t++) {
+    const s = vVak[t * 6], o = t * 9;
+    const weg = (s === id.hout || s === id.zwart || s === id.kalkwit)
+      && opTerrasMeubel((vPos[o] + vPos[o + 3] + vPos[o + 6]) / 3, (vPos[o + 1] + vPos[o + 4] + vPos[o + 7]) / 3, (vPos[o + 2] + vPos[o + 5] + vPos[o + 8]) / 3);
+    if (!weg) { houd[t] = 1; aantal++; }
+  }
+  const nPos = new Float32Array(aantal * 9), nVak = new Uint8Array(aantal * 6);
+  let j = 0;
+  for (let t = 0; t < n; t++) {
+    if (!houd[t]) continue;
+    nPos.set(vPos.subarray(t * 9, t * 9 + 9), j * 9); nVak.set(vVak.subarray(t * 6, t * 6 + 6), j * 6); j++;
+  }
+  return { vPos: nPos, vVak: nVak, weg: n - aantal };
+}
+// Het nieuwe terras: alle tafels en stoelen als drie samengevoegde vormen (staal, zitting, blad), elk in twee tonen
+// naar de zon, met een inktrand eromheen (dezelfde vorm iets groter, alleen de achterkant) en het vlechtwerk als
+// een paar lijnen op de zitting. In Strip in de drie inkten, anders in staal, riet en marmer.
+function bouwTerras() {
+  const groep = new THREE.Group();
+  const delen = { staal: [], zitting: [], blad: [] };
+  const vlecht = [];
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), op = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
+  const voeg = (soort, geo, matrix) => { const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(matrix); delen[soort].push(g); };
+  const buis = (soort, a, b, straal, matrix) => {       // een rechte buis van a naar b
+    const van = new THREE.Vector3(...a), naar = new THREE.Vector3(...b), l = van.distanceTo(naar);
+    const g = new THREE.CylinderGeometry(straal, straal, l, 7, 1);
+    Q.setFromUnitVectors(op, v.subVectors(naar, van).normalize());
+    g.applyMatrix4(new THREE.Matrix4().compose(van.clone().add(naar).multiplyScalar(0.5), Q, new THREE.Vector3(1, 1, 1)));
+    voeg(soort, g, matrix);
+  };
+  const boog = (soort, punten, straal, matrix) => voeg(soort, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(punten.map((p) => new THREE.Vector3(...p))), 28, straal, 7, false), matrix);
+  const ring = (soort, r, dik, y, matrix) => { const g = new THREE.TorusGeometry(r, dik, 7, 30); g.rotateX(Math.PI / 2); g.translate(0, y, 0); voeg(soort, g, matrix); };
+  const schijf = (soort, r0, r1, h, y, matrix) => { const g = new THREE.CylinderGeometry(r0, r1, h, 30, 1); g.translate(0, y, 0); voeg(soort, g, matrix); };
+
+  TERRAS_TAFELS.forEach(([x, z], i) => {
+    M.makeTranslation(x, terrasVloer(i), z);
+    schijf('blad', 0.40, 0.40, 0.028, 0.736, M);                    // het blad, bovenkant op 75 cm
+    ring('staal', 0.40, 0.012, 0.724, M);                           // de rand
+    schijf('staal', 0.026, 0.026, 0.70, 0.37, M);                   // de poot
+    schijf('staal', 0.06, 0.23, 0.035, 0.022, M);                   // de voet
+  });
+  TERRAS_STOELEN.forEach(([x, z, draai], i) => {
+    M.compose(new THREE.Vector3(x, terrasVloer(Math.floor(i / 3)), z), Q.clone().setFromAxisAngle(op, draai * Math.PI / 180), new THREE.Vector3(1, 1, 1));
+    const m = M.clone();
+    schijf('zitting', 0.185, 0.185, 0.02, 0.462, m);                // de zitting; de voorkant is +z, naar de tafel
+    ring('staal', 0.19, 0.011, 0.452, m);
+    for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) buis('staal', [sx * 0.125, 0.45, sz * 0.125], [sx * 0.185, 0, sz * (sz > 0 ? 0.175 : 0.215)], 0.011, m);
+    ring('staal', 0.165, 0.007, 0.21, m);                           // de sport tussen de poten
+    boog('staal', [[-0.15, 0.45, -0.12], [-0.175, 0.66, -0.19], [-0.12, 0.84, -0.235], [0, 0.90, -0.25], [0.12, 0.84, -0.235], [0.175, 0.66, -0.19], [0.15, 0.45, -0.12]], 0.011, m);
+    boog('staal', [[-0.075, 0.46, -0.165], [-0.085, 0.62, -0.205], [0, 0.76, -0.235], [0.085, 0.62, -0.205], [0.075, 0.46, -0.165]], 0.008, m);
+    // vlechtwerk: een ruit van lijnen binnen de zitting
+    for (let k = -3; k <= 3; k++) {
+      const d = k * 0.05, half = Math.sqrt(Math.max(0, 0.165 * 0.165 - d * d));
+      for (const [ax, az, bx, bz] of [[d, -half, d, half], [-half, d, half, d]]) {
+        vlecht.push(v.set(ax, 0.4735, az).applyMatrix4(m).toArray(), v.set(bx, 0.4735, bz).applyMatrix4(m).toArray());
+      }
+    }
+  });
+  const kleur = (h) => new THREE.Vector3(...hex(h));
+  const tweetoon = (licht, schaduw, stripLicht, stripSchaduw) => new THREE.ShaderMaterial({
+    uniforms: { uZon: LICHT.uZon, uStrip: LICHT.uStrip, a: { value: kleur(licht) }, b: { value: kleur(schaduw) }, sa: { value: kleur(stripLicht) }, sb: { value: kleur(stripSchaduw) } },
+    vertexShader: `varying vec3 vN; void main() { vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uZon, a, b, sa, sb; uniform float uStrip; varying vec3 vN;
+      void main() { bool licht = dot(normalize(vN), uZon) > 0.06; gl_FragColor = vec4(mix(licht ? a : b, licht ? sa : sb, uStrip), 1.0); }`,
+  });
+  const inkt = new THREE.ShaderMaterial({
+    uniforms: { uInkt: LICHT.uInktKleur },
+    vertexShader: `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * 0.0065, 1.0); }`,
+    fragmentShader: `uniform vec3 uInkt; void main() { gl_FragColor = vec4(uInkt, 1.0); }`,
+    side: THREE.BackSide,
+  });
+  const samen = (lijst) => {
+    let n = 0; for (const g of lijst) n += g.attributes.position.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+    let o = 0;
+    for (const g of lijst) { pos.set(g.attributes.position.array, o); nor.set(g.attributes.normal.array, o); o += g.attributes.position.count * 3; g.dispose(); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    return geo;
+  };
+  const mats = {
+    staal: tweetoon('#5d666c', '#3a4248', '#2c5d66', '#143540'),
+    zitting: tweetoon('#e6d3a4', '#b79f6f', '#dfe0aa', '#7fa69a'),
+    blad: tweetoon('#f3f0e8', '#c9c6be', '#e9eab8', '#8fb0a2'),
+  };
+  for (const soort of Object.keys(delen)) {
+    const geo = samen(delen[soort]);
+    groep.add(new THREE.Mesh(geo, mats[soort]), new THREE.Mesh(geo, inkt));
+  }
+  const lijnGeo = new THREE.BufferGeometry();
+  lijnGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vlecht.flat()), 3));
+  groep.add(new THREE.LineSegments(lijnGeo, new THREE.LineBasicMaterial({ color: 0x0a1d26, transparent: true, opacity: 0.55 })));
+  // een inktvlek onder elke tafel, als schaduw van het stel
+  const vlekGeo = new THREE.CircleGeometry(1.0, 28).rotateX(-Math.PI / 2);
+  const vlekMat = new THREE.MeshBasicMaterial({ color: 0x0a1d26, transparent: true, opacity: 0.22, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  TERRAS_TAFELS.forEach(([x, z], i) => { const m = new THREE.Mesh(vlekGeo, vlekMat); m.position.set(x + 0.15, terrasVloer(i) + 0.012, z + 0.1); m.scale.set(1, 1, 0.8); groep.add(m); });
   return groep;
 }
 const windFiguren = [];
@@ -2663,6 +2782,7 @@ function zetModus(nieuweModus) {
   document.body.dataset.modus = modus;
   const isVrij = modus === 'vrij';
   stuur.enabled = isVrij;
+  if (isVrij) { camera.up.set(0, 1, 0); camera.near = 0.12; }      // het scrollverhaal kan de camera gekanteld achterlaten
   if (vrijTijdNav) vrijTijdNav.hidden = !isVrij;
   if (cartoucheEl) cartoucheEl.hidden = !isVrij || isAfdruk;
   if (vrijKnop) {
@@ -2778,6 +2898,7 @@ async function begin() {
     scene.add(vlek);
   }
 
+  scene.add(bouwTerras());
   if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); scene.add(bouwKopje()); }
 
   // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
@@ -2789,8 +2910,9 @@ async function begin() {
   const { lPos, lN, lEig } = schoonAchtergevelLijnen(gesplitst.statisch.lPos, gesplitst.statisch.lN, gesplitst.statisch.lEig);
 
   // Haal straatlantaarn-glazen los, filter statische voetgangers én verwijder oude losse boekhandel-letters!
+  const zonderMeubels = zonderTerrasmeubels(vPos, vVak, id);
   const lantaarnSplit = splitsLantaarnGlas(
-    vPos, vVak,
+    zonderMeubels.vPos, zonderMeubels.vVak,
     gesplitst.statisch.rPos, gesplitst.statisch.rNor, gesplitst.statisch.rVak,
     id.lamp, id.figuur, id.g_wit, id.g_geel, id.zwart, model.lampen || [],
   );
