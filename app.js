@@ -2213,6 +2213,12 @@ const SHOTS = [
   { oog: [V([22.5, 1.95, 6.0]), V([20.2, 3.9, 4.4])], doel: [V([9.0, 3.6, -3.2]), V([8.0, 6.0, -4.6])], hoek: [36, 33], porsche: [1, 1], kop: 0,
     tekst: { soort: 'neon', staanders: true, regels: ['Ruimte om een', 'verhaal te beleven.'], plek: [7.6, 7.78, -5.5], breed: 5.6, naar: [0.547, 0.837] } },
 ];
+// Getekende figuren: het beeld, de voet op de grond (x, y, z), de lengte in meters en de draai om de as
+// (0 = het vlak kijkt naar het zuiden).
+const FIGUREN = [
+  // De dame op het zebrapad ten noorden van de kruising; ze steekt over van west naar oost.
+  { beeld: 'figuren/dame-zij.png', plek: [-25.2, 0.08, 13.6], hoog: 1.72, draai: 0 },
+];
 const titels = [];
 const titelDag = new THREE.Color(), titelNacht = new THREE.Color();
 const knipEl = document.getElementById('knip');
@@ -2571,6 +2577,25 @@ async function begin() {
   try { await document.fonts.load('400 220px "Fraunces"'); } catch (fout) { /* dan de reserveletter */ }
   for (const shot of SHOTS) { const t = bouwTitel(shot); titels.push(t); scene.add(t); }
   zet(titelDag, '#0c2029'); zet(titelNacht, '#eef0c8');
+
+  // ---- Figuren. Het model heeft geen mensen meer (de poppen zijn eruit); een figuur is een tekening in de stijl
+  // van de plaat, als vlakke uitsnede rechtop in het dorp. Dat klopt zolang de camera er min of meer recht voor
+  // staat: van opzij is het een vel papier. Onder de voeten ligt een kleine inktvlek als schaduw.
+  for (const f of FIGUREN) {
+    const tex = await new THREE.TextureLoader().loadAsync(f.beeld);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const breed = f.hoog * tex.image.width / tex.image.height;
+    const fig = new THREE.Mesh(new THREE.PlaneGeometry(breed, f.hoog),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.45, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+    fig.position.set(f.plek[0], f.plek[1] + f.hoog / 2, f.plek[2]);
+    fig.rotation.y = f.draai * Math.PI / 180;
+    scene.add(fig);
+    const vlek = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24),
+      new THREE.MeshBasicMaterial({ color: 0x0a1d26, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    vlek.rotation.x = -Math.PI / 2; vlek.scale.set(breed * 0.95, 0.42, 1);
+    vlek.position.set(f.plek[0] + 0.12, f.plek[1] + 0.02, f.plek[2] + 0.1);
+    scene.add(vlek);
+  }
 
   // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
   try { HK.data = await laad('hoogte.bin', Uint8Array); } catch (fout) { console.warn('Geen hoogtekaart: de camera wordt niet tegengehouden.'); }
