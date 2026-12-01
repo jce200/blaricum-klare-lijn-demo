@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="nl" data-volbeeld data-model="../model/" data-sfeer="strip">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Proef "ochtend": deelt het model, de letters en three.js met de hoofdpagina van de demo. -->
+  <meta name="robots" content="noindex">
+  <title>Monastic · Eén dag in Blaricum</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="stijl.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/jsm/" } }
+  </script>
+</head>
+<body data-modus="scroll">
+  <header class="balk">
+    <a class="merk-link" href="#deel-1" aria-label="Monastic, terug naar het begin">
+      <img class="merk" src="woordmerk.svg" alt="Monastic">
+    </a>
+    <div class="balk-acties">
+      <nav class="keuze" id="vrij-tijd-nav" aria-label="Tijdstip vrij rondkijken" hidden>
+        <button type="button" data-tijd="dag" aria-pressed="false">Dag</button>
+        <button type="button" data-tijd="nacht" aria-pressed="true">Nacht</button>
+      </nav>
+      <nav class="keuze" aria-label="Sfeer">
+        <button type="button" data-sfeer="album" aria-pressed="true">Album</button>
+        <button type="button" data-sfeer="noir" aria-pressed="false">Noir</button>
+        <button type="button" data-sfeer="strip" aria-pressed="false">Strip</button>
+      </nav>
+      <button type="button" id="vrij-knop" class="actie" aria-pressed="false">Vrij 3D</button>
+    </div>
+  </header>
+
+  <!-- Vaste 3D-scène achter het scrollverhaal (of volledig interactief in 'Vrij 3D') -->
+  <div class="podium">
+    <div class="kader" id="kader" data-sfeer="album">
+      <canvas id="doek"></canvas>
+      <div class="sfeer-textuur" aria-hidden="true"></div>
+      <div class="sfeer-vignet" aria-hidden="true"></div>
+      <div class="film-balk film-boven" aria-hidden="true"></div>
+      <div class="film-balk film-onder" aria-hidden="true"></div>
+      <div class="knip" id="knip" aria-hidden="true"></div>
+      <div class="opkomst" aria-hidden="true"></div>
+      <div class="openingstitel" id="openingstitel" aria-hidden="true"><span class="plaats">Blaricum</span><span class="uur"><b id="uurcijfer">8</b><i class="punt">:</i><b id="minuut">45</b></span></div>
+      <aside class="cartouche" id="cartouche" aria-live="polite" hidden>
+        <strong id="cartouche-titel">Blaricum · Vrij 3D</strong>
+        <span id="cartouche-sub">Sleep om te draaien, scrol om in te zoomen</span>
+      </aside>
+      <p class="melding" id="melding">Blaricum wordt getekend…</p>
+    </div>
+  </div>
+
+  <!-- Het scrollverhaal: vier zinnen, groot en midden in het beeld, zonder kader. De zinnen zijn letterlijk die van
+       monastic.nl (kop van de homepage en de titels van de drie diensten); ze gaan over het werk, niet over wat er
+       op dat moment in beeld is. Geen tijdstippen. -->
+  <!-- De beeldvullende versie (body.vol): de teksten van monastic.nl als bladopmaak over het beeld. Elk blok
+       staat een stuk van het scrollen in beeld (data-van en data-tot, 0..1); app.js zet de zichtbaarheid. -->
+  <div class="vol-laag" id="vol-laag">
+    <a class="vol-cta" href="mailto:hi@monastic.nl">Bespreek een idee</a>
+    <div class="vol-voet"><span id="vol-teller"></span><span>Meentweg 1-a · Blaricum</span></div>
+    <section class="vol-blok links" data-van="0.055" data-tot="0.175">
+      <p class="vol-label">Monastic · Blaricum</p>
+      <h1>Digitale ideeën, zorgvuldig gebouwd.</h1>
+      <p class="vol-tekst">Websites, AI-toepassingen en interactieve 3D, gemaakt in Blaricum.</p>
+    </section>
+    <section class="vol-blok rechts boven" data-van="0.235" data-tot="0.42">
+      <h2 class="groot">Eén studio.<br>Drie disciplines.</h2>
+    </section>
+    <section class="vol-blok rechts" data-van="0.47" data-tot="0.575">
+      <p class="vol-label"><b>01</b> Websites</p>
+      <h2>Websites</h2>
+      <p class="vol-tekst">Heldere, onderscheidende websites die inhoud en techniek samenbrengen. Van structuur en ontwerp tot ontwikkeling, lancering en verdere groei.</p>
+    </section>
+    <section class="vol-blok links" data-van="0.615" data-tot="0.735">
+      <p class="vol-label"><b>02</b> AI &amp; automatisering</p>
+      <h2>AI &amp; automatisering</h2>
+      <p class="vol-tekst">Praktische AI-toepassingen voor kennis, content en terugkerend werk. Klein beginnen, kritisch testen en pas uitbreiden wanneer het werkelijk waarde toevoegt.</p>
+    </section>
+    <section class="vol-blok links" data-van="0.795" data-tot="0.905">
+      <p class="vol-label"><b>03</b> 3D &amp; interactief</p>
+      <h2>3D &amp; interactief</h2>
+      <p class="vol-tekst">3D-modellen, visualisaties en interactieve webervaringen voor gebouwen, gebieden, producten en ideeën die zich niet goed in een plat beeld laten vangen.</p>
+    </section>
+    <section class="vol-blok links slot" data-van="0.95" data-tot="1">
+      <p class="vol-label">Meentweg 1-a · 1261 XR Blaricum</p>
+      <h2>Een website, AI-idee of 3D-project in gedachten?</h2>
+      <p class="vol-knoppen">
+        <a class="vol-knop" href="mailto:hi@monastic.nl">Bespreek een idee</a>
+        <a class="vol-link" href="https://monastic.nl/websites/">Websites</a>
+        <a class="vol-link" href="https://monastic.nl/wordpress/">WordPress</a>
+      </p>
+      <p class="vol-tekst klein">hi@monastic.nl</p>
+    </section>
+  </div>
+
+  <main class="dag-spoor" id="dag-spoor">
+    <section class="hoofdstuk" id="deel-1" data-stap="0">
+      <div class="zin">
+        <span class="zin-label">Boutique digital studio · Blaricum</span>
+        <h1>Digitale ideeën, zorgvuldig gebouwd.</h1>
+        <button type="button" class="scroll-hint" data-naar-stap="1" aria-label="Verder naar het volgende deel">↓</button>
+      </div>
+    </section>
+
+    <section class="hoofdstuk" id="deel-2" data-stap="1">
+      <div class="zin">
+        <span class="zin-label">Websites</span>
+        <h2>Websites die rustig overtuigen.</h2>
+      </div>
+    </section>
+
+    <section class="hoofdstuk" id="deel-3" data-stap="2">
+      <div class="zin">
+        <span class="zin-label">AI &amp; automatisering</span>
+        <h2>AI die echt iets oplost.</h2>
+      </div>
+    </section>
+
+    <section class="hoofdstuk" id="deel-4" data-stap="3">
+      <div class="zin">
+        <span class="zin-label">3D &amp; interactief</span>
+        <h2>Ruimte om een verhaal te beleven.</h2>
+        <div class="slot-acties">
+          <a class="knop-primair" href="https://monastic.nl/websites/" target="_blank" rel="noopener">Websites &amp; vaste prijzen ↗</a>
+          <a class="knop-lijn" href="https://monastic.nl/wordpress/" target="_blank" rel="noopener">WordPress-check ↗</a>
+          <button type="button" class="knop-lijn" id="slot-vrij-knop">Vrij rondkijken in 3D</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
