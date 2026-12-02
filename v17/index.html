@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monastic · Eén dag in Blaricum</title>
+  <link rel="icon" href="../favicon.svg">
+  <link rel="stylesheet" href="stijl.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/jsm/" } }
+  </script>
+</head>
+<body data-modus="scroll">
+  <header class="balk">
+    <a class="merk-link" href="#deel-1" aria-label="Monastic, terug naar het begin">
+      <img class="merk" src="../woordmerk.svg" alt="Monastic">
+    </a>
+    <div class="balk-acties">
+      <nav class="keuze" id="vrij-tijd-nav" aria-label="Tijdstip vrij rondkijken" hidden>
+        <button type="button" data-tijd="dag" aria-pressed="false">Dag</button>
+        <button type="button" data-tijd="nacht" aria-pressed="true">Nacht</button>
+      </nav>
+      <nav class="keuze" aria-label="Sfeer">
+        <button type="button" data-sfeer="album" aria-pressed="true">Album</button>
+        <button type="button" data-sfeer="noir" aria-pressed="false">Noir</button>
+        <button type="button" data-sfeer="strip" aria-pressed="false">Strip</button>
+      </nav>
+      <button type="button" id="vrij-knop" class="actie" aria-pressed="false">Vrij 3D</button>
+    </div>
+  </header>
+
+  <!-- Vaste 3D-scène achter het scrollverhaal (of volledig interactief in 'Vrij 3D') -->
+  <div class="podium">
+    <div class="kader" id="kader" data-sfeer="album">
+      <canvas id="doek"></canvas>
+      <div class="sfeer-textuur" aria-hidden="true"></div>
+      <div class="sfeer-vignet" aria-hidden="true"></div>
+      <aside class="cartouche" id="cartouche" aria-live="polite" hidden>
+        <strong id="cartouche-titel">Blaricum · Vrij 3D</strong>
+        <span id="cartouche-sub">Sleep om te draaien, scrol om in te zoomen</span>
+      </aside>
+      <p class="melding" id="melding">Blaricum wordt getekend…</p>
+    </div>
+  </div>
+
+  <!-- Het scrollverhaal: vier zinnen, groot en midden in het beeld, zonder kader. De zinnen zijn letterlijk die van
+       monastic.nl (kop van de homepage en de titels van de drie diensten); ze gaan over het werk, niet over wat er
+       op dat moment in beeld is. Geen tijdstippen. -->
+  <main class="dag-spoor" id="dag-spoor">
+    <section class="hoofdstuk" id="deel-1" data-stap="0">
+      <div class="zin">
+        <span class="zin-label">Boutique digital studio · Blaricum</span>
+        <h1>Digitale ideeën, zorgvuldig gebouwd.</h1>
+        <button type="button" class="scroll-hint" data-naar-stap="1" aria-label="Verder naar het volgende deel">↓</button>
+      </div>
+    </section>
+
+    <section class="hoofdstuk" id="deel-2" data-stap="1">
+      <div class="zin">
+        <span class="zin-label">Websites</span>
+        <h2>Websites die rustig overtuigen.</h2>
+      </div>
+    </section>
+
+    <section class="hoofdstuk" id="deel-3" data-stap="2">
+      <div class="zin">
+        <span class="zin-label">AI &amp; automatisering</span>
+        <h2>AI die echt iets oplost.</h2>
+      </div>
+    </section>
+
+    <section class="hoofdstuk" id="deel-4" data-stap="3">
+      <div class="zin">
+        <span class="zin-label">3D &amp; interactief</span>
+        <h2>Ruimte om een verhaal te beleven.</h2>
+        <div class="slot-acties">
+          <a class="knop-primair" href="https://monastic.nl/websites/" target="_blank" rel="noopener">Websites &amp; vaste prijzen ↗</a>
+          <a class="knop-lijn" href="https://monastic.nl/wordpress/" target="_blank" rel="noopener">WordPress-check ↗</a>
+          <button type="button" class="knop-lijn" id="slot-vrij-knop">Vrij rondkijken in 3D</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
