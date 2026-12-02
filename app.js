@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STIJLEN } from './stijlen.js';
 import { STEMMINGEN, paletRij, zonRichting, hex, stripStemming } from './stemmingen.js';
-import { bouwIntercom, bouwBelHandCel, bouwBoekhandelBorden, bouwErfDetails, bouwDorpFiguren, bouwHalSchim, INTERCOM_POS, INTERCOM_NORMAAL } from './verhaal.js';
+import { bouwBelHandCel, bouwDorpFiguren, bouwHalSchim, INTERCOM_POS, INTERCOM_NORMAAL } from './verhaal.js';
 
 const vraag = new URLSearchParams(location.search);
 const getal = (naam, anders) => (vraag.has(naam) ? Number(vraag.get(naam)) : anders);
@@ -66,8 +66,11 @@ if (vraag.has('oog')) {
 // fel: oranje werd rood).
 const zet = (kleur, h) => kleur.setRGB(...hex(h), THREE.LinearSRGBColorSpace);
 
+// Het dorp komt sinds 2 december uit de map dorp/: de export van de bron (Blender), zoals gereedschap/
+// neem-model-over.py op de branch ochtend hem overneemt. De oude map model/ blijft staan voor de oudere versies.
+const MODELMAP = 'dorp/';
 const laad = async (naam, Soort) => {
-  const r = await fetch('model/' + naam);
+  const r = await fetch(MODELMAP + naam);
   if (!r.ok) throw new Error(naam + ' niet gevonden');
   return new Soort(await r.arrayBuffer());
 };
@@ -1287,149 +1290,6 @@ function autoSchaduwBeeld() {
   return t;
 }
 
-// ---- Herstel van Bistrot Chapeau: het oorspronkelijke model verloor achter- en zijgevel + kruisdak.
-// We bouwen precies aansluitend op de bestaande oostgevel (x=-31,56) en zuidgevel (z=17,64) de noord- en
-// westgevel, de twee bovenramen, het volledige donkere kruisdak met dakpannenlijnen en de schoorsteen —
-// met dezelfde vlakShader en lijnShader als de rest van Blaricum.
-function bouwChapeauHerstel(vlakMat, lijnMat, id) {
-  const vPos = [], vVak = [];
-  const lPos = [], lN = [], lEig = [];
-
-  const driehoek = (a, b, c, slot) => {
-    vPos.push(...a, ...b, ...c);
-    vVak.push(slot, 1, slot, 1, slot, 1);
-  };
-  const vierhoek = (a, b, c, d, slot) => { driehoek(a, b, c, slot); driehoek(a, c, d, slot); };
-  const voegLijn = (a, b, nA, nB, dik = 1.0, ver = 0, stap = 0) => {
-    lPos.push(...a, ...b);
-    const enc = (v) => [Math.round(v[0] * 127), Math.round(v[1] * 127), Math.round(v[2] * 127), 0];
-    lN.push(...enc(nA), ...enc(nB));
-    lEig.push(dik, ver, stap);
-  };
-  const norm = (a, b, c) => {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const L = Math.hypot(nx, ny, nz) || 1;
-    return [nx / L, ny / L, nz / L];
-  };
-
-  // Exacte maten van de bestaande oost- en zuidgevel van Bistrot Chapeau:
-  const xW = -41.40, xO = -31.58, zN = 10.72, zZ = 17.60;
-  const y0 = 0.08, yG = 4.12, yNok = 9.18, zNok = 14.15, xNok = -37.28;
-  const brick = id.baksteen_rood >= 0 ? id.baksteen_rood : 15;
-  const dak = id.dak_lei >= 0 ? id.dak_lei : 21;
-  const ruit = id.ruit_aan >= 0 ? id.ruit_aan : id.ruit_donker;
-  const kozijn = id.kozijn_wit >= 0 ? id.kozijn_wit : 33;
-  const zwart = id.zwart >= 0 ? id.zwart : 41;
-
-  // 1. Noordgevel (baksteen) + bovenste topgevel dicht bij de nok.
-  vierhoek([xW, y0, zN], [xO, y0, zN], [xO, yG + 0.06, zN], [xW, yG + 0.06, zN], brick);
-  voegLijn([xW, y0, zN], [xW, yG, zN], [-1, 0, 0], [0, 0, -1], 1.0);
-  voegLijn([xO, y0, zN], [xO, yG, zN], [1, 0, 0], [0, 0, -1], 1.0);
-
-  // 2. Westgevel (baksteen) inclusief puntgevel tot aan de oost-westnok + twee nette bovenramen.
-  vierhoek([xW, y0, zZ], [xW, y0, zN], [xW, yG + 0.06, zN], [xW, yG + 0.06, zZ], brick);
-  driehoek([xW, yG, zZ], [xW, yG, zN], [xW, yNok, zNok], brick);
-  voegLijn([xW, y0, zZ], [xW, yG, zZ], [-1, 0, 0], [0, 0, 1], 1.0);
-  for (const rz of [12.55, 15.65]) {
-    const rw = 0.56, ry0 = 4.65, ry1 = 6.05;
-    vierhoek([xW - 0.04, ry0 - 0.07, rz + rw + 0.07], [xW - 0.04, ry0 - 0.07, rz - rw - 0.07],
-      [xW - 0.04, ry1 + 0.07, rz - rw - 0.07], [xW - 0.04, ry1 + 0.07, rz + rw + 0.07], kozijn);
-    vierhoek([xW - 0.06, ry0, rz + rw], [xW - 0.06, ry0, rz - rw],
-      [xW - 0.06, ry1, rz - rw], [xW - 0.06, ry1, rz + rw], ruit);
-    const wn = [-1, 0, 0];
-    voegLijn([xW - 0.07, ry0, rz - rw], [xW - 0.07, ry1, rz - rw], wn, [0, 0, -1], 0.7);
-    voegLijn([xW - 0.07, ry0, rz + rw], [xW - 0.07, ry1, rz + rw], wn, [0, 0, 1], 0.7);
-    voegLijn([xW - 0.07, ry0, rz - rw], [xW - 0.07, ry0, rz + rw], wn, [0, -1, 0], 0.7);
-    voegLijn([xW - 0.07, ry1, rz - rw], [xW - 0.07, ry1, rz + rw], wn, [0, 1, 0], 0.7);
-  }
-
-  // 3. Hoofdkap (oost-west zadeldak met 18 cm overstek) + zuidelijke dwarskap met exacte kilkepers!
-  const xWl = xW - 0.18, xOl = xO + 0.18, zNl = zN - 0.22, zZl = zZ + 0.20, yGl = yG - 0.06;
-  const rW = [xWl, yNok + 0.05, zNok], rO = [xOl, yNok + 0.05, zNok];
-  const rK = [xNok, yNok + 0.05, zNok], rZ = [xNok, yNok + 0.08, zZl];
-  const gNW = [xWl, yGl, zNl], gNO = [xOl, yGl, zNl];
-  const gZW = [xWl, yGl, zZl], gZO = [xOl, yGl, zZl];
-  const gKV = [-33.05, yGl, zZl]; // aansluiting van de zuid-dwarskap op de goot
-
-  // Noordelijk dakvlak (één doorlopend schild van west naar oost).
-  vierhoek(gNW, gNO, rO, rW, dak);
-  const nNoord = norm(gNW, gNO, rO);
-  // Zuidelijk hoofddak (oostelijk deel naast de dwarskap, sluit strak aan op de kilkeper rK -> gKV).
-  vierhoek(gKV, gZO, rO, rK, dak);
-  const nZuid = norm(gKV, gZO, rO);
-  // Zuidelijke dwarskap: oostvlak (rZ -> rK -> gKV) en westvlak (rZ -> gZW -> rK), plus resthoekje west (rW -> rK -> gZW).
-  driehoek(rZ, rK, gKV, dak);
-  driehoek(rZ, gZW, rK, dak);
-  driehoek(rW, gZW, rK, dak);
-  const nDwO = norm(rZ, rK, gKV);
-  const nDwW = norm(rZ, gZW, rK);
-
-  // Hoofdlijnen van de kap (nokken, windveren, goten, kilkepers).
-  voegLijn(rW, rO, nNoord, nZuid, 1.15);
-  voegLijn(rK, rZ, nDwO, nDwW, 1.15);
-  voegLijn(rK, gKV, nZuid, nDwO, 1.0);
-  voegLijn(rK, gZW, nZuid, nDwW, 0.95);
-  voegLijn(gNW, gNO, nNoord, [0, 0, -1], 1.05);
-  voegLijn(gKV, gZO, nZuid, [0, 0, 1], 1.05);
-  voegLijn(gNW, rW, nNoord, [-1, 0, 0], 1.1);
-  voegLijn(gZW, rW, nZuid, [-1, 0, 0], 1.1);
-  voegLijn(gNO, rO, nNoord, [1, 0, 0], 1.1);
-  voegLijn(gZO, rO, nZuid, [1, 0, 0], 1.1);
-  voegLijn(gZW, rZ, nDwW, [0, 0, 1], 1.1);
-  voegLijn(gKV, rZ, nDwO, [0, 0, 1], 1.1);
-
-  // Horizontale dakpan-rijen (klStap = 0.45 zodat ze op afstand rustig wegvallen, net als het echte model).
-  const lerp3 = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
-  for (let i = 1; i <= 11; i++) {
-    const t = i / 12;
-    voegLijn(lerp3(gNW, rW, t), lerp3(gNO, rO, t), nNoord, nNoord, 0.65, 95, 0.44);
-    voegLijn(lerp3(gKV, rK, t), lerp3(gZO, rO, t), nZuid, nZuid, 0.65, 95, 0.44);
-    voegLijn(lerp3(gKV, rZ, t), lerp3(gKV, rK, t), nDwO, nDwO, 0.62, 95, 0.44);
-    voegLijn(lerp3(gZW, rZ, t), lerp3(gZW, rK, t), nDwW, nDwW, 0.62, 95, 0.44);
-  }
-
-  // 4. Bakstenen schoorsteen op de hoofdnok.
-  const sx0 = -35.65, sx1 = -34.85, sz0 = 13.80, sz1 = 14.50, sy0 = 8.40, sy1 = 10.25;
-  vierhoek([sx0, sy0, sz0], [sx1, sy0, sz0], [sx1, sy1, sz0], [sx0, sy1, sz0], brick);
-  vierhoek([sx1, sy0, sz1], [sx0, sy0, sz1], [sx0, sy1, sz1], [sx1, sy1, sz1], brick);
-  vierhoek([sx0, sy0, sz1], [sx0, sy0, sz0], [sx0, sy1, sz0], [sx0, sy1, sz1], brick);
-  vierhoek([sx1, sy0, sz0], [sx1, sy0, sz1], [sx1, sy1, sz1], [sx1, sy1, sz0], brick);
-  vierhoek([sx0 - 0.05, sy1, sz0 - 0.05], [sx1 + 0.05, sy1, sz0 - 0.05], [sx1 + 0.05, sy1, sz1 + 0.05], [sx0 - 0.05, sy1, sz1 + 0.05], zwart);
-  voegLijn([sx0, sy0, sz0], [sx0, sy1, sz0], [-1, 0, 0], [0, 0, -1], 0.95);
-  voegLijn([sx1, sy0, sz0], [sx1, sy1, sz0], [1, 0, 0], [0, 0, -1], 0.95);
-  voegLijn([sx0, sy0, sz1], [sx0, sy1, sz1], [-1, 0, 0], [0, 0, 1], 0.95);
-  voegLijn([sx1, sy0, sz1], [sx1, sy1, sz1], [1, 0, 0], [0, 0, 1], 0.95);
-  voegLijn([sx0, sy1, sz0], [sx1, sy1, sz0], [0, 1, 0], [0, 0, -1], 0.95);
-  voegLijn([sx0, sy1, sz1], [sx1, sy1, sz1], [0, 1, 0], [0, 0, 1], 0.95);
-  voegLijn([sx0, sy1, sz0], [sx0, sy1, sz1], [0, 1, 0], [-1, 0, 0], 0.95);
-  voegLijn([sx1, sy1, sz0], [sx1, sy1, sz1], [0, 1, 0], [1, 0, 0], 0.95);
-
-  const vlakGeo = driehoeken(new Float32Array(vPos), { vak: [new Uint8Array(vVak), 2] });
-  const vlakMesh = new THREE.Mesh(vlakGeo, vlakMat);
-  vlakMesh.frustumCulled = false;
-
-  const lg = new THREE.InstancedBufferGeometry();
-  lg.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3));
-  lg.setIndex([0, 1, 2, 2, 1, 3]);
-  const einden = new THREE.InstancedInterleavedBuffer(new Float32Array(lPos), 6, 1);
-  lg.setAttribute('aStart', new THREE.InterleavedBufferAttribute(einden, 3, 0));
-  lg.setAttribute('aEnd', new THREE.InterleavedBufferAttribute(einden, 3, 3));
-  const normalen = new THREE.InstancedInterleavedBuffer(new Int8Array(lN), 8, 1);
-  lg.setAttribute('klNA', new THREE.InterleavedBufferAttribute(normalen, 3, 0, true));
-  lg.setAttribute('klNB', new THREE.InterleavedBufferAttribute(normalen, 3, 4, true));
-  const eigen = new THREE.InstancedInterleavedBuffer(new Float32Array(lEig), 3, 1);
-  lg.setAttribute('klDik', new THREE.InterleavedBufferAttribute(eigen, 1, 0));
-  lg.setAttribute('klVer', new THREE.InterleavedBufferAttribute(eigen, 1, 1));
-  lg.setAttribute('klStap', new THREE.InterleavedBufferAttribute(eigen, 1, 2));
-  lg.instanceCount = lPos.length / 6;
-  const lijnMesh = new THREE.Mesh(lg, lijnMat);
-  lijnMesh.frustumCulled = false;
-  lijnMesh.renderOrder = 10;
-
-  return { vlakMesh, lijnMesh };
-}
 
 // ---- Splits de Porsche 930 Turbo (koets + 4 exact gecentreerde, rechtgezette wielen) uit het dorp.
 // De voorwielen stonden in het Blender-model +19° ingestuurd; (ax, az) heft die ingebakken hoek op zodat elk wiel
@@ -1609,10 +1469,7 @@ function splitsPorsche(rPos, rNor, rVak, lPos, lN, lEig, witSlot, lampSlot, auto
 }
 
 // De 7 statische low-poly voetgangers in het dorpsmodel (worden incl. kleding-slots g_* volledig weggefilterd).
-const VOETGANGERS = [
-  [1.87, 25.47], [-4.79, 20.51], [-26.24, -19.13], [-38.15, -4.86],
-  [-19.34, -5.04], [-18.62, -5.62], [-29.76, 22.20],
-];
+const VOETGANGERS = [];      // de poppen van het vorige model; figuren gaan er nu bij het overnemen van de export uit
 
 // ---- Haal straatlantaarn-glazen los, filter statische low-poly voetgangers én verwijder oude losse boekhandel-letters!
 function splitsLantaarnGlas(vPos, vVak, rPos, rNor, rVak, lampSlot, figuurSlot, gMinSlot, gMaxSlot, zwartSlot, lampenLijst) {
@@ -1636,6 +1493,7 @@ function splitsLantaarnGlas(vPos, vVak, rPos, rNor, rVak, lampSlot, figuurSlot, 
     return false;
   };
   const isOudeBoekhandelLetter = (s, pos, o) => {
+    return false;      // de letters op de boekhandel zijn nu de echte naam uit het model
     if (s !== zwartSlot) return false;
     const mx = (pos[o] + pos[o + 3] + pos[o + 6]) / 3;
     const my = (pos[o + 1] + pos[o + 4] + pos[o + 7]) / 3;
@@ -1713,58 +1571,6 @@ function splitsLantaarnGlas(vPos, vVak, rPos, rNor, rVak, lampSlot, figuurSlot, 
   };
 }
 
-// ---- Verwijder storende horizontale Blender-bloknaden, 7 statische voetgangers, oude boekhandel-letters en zwevende antennerest.
-function schoonAchtergevelLijnen(lPos, lN, lEig) {
-  const n = lPos.length / 6;
-  const houd = new Uint8Array(n);
-  const snedeY = [0.75, 1.10, 1.40, 1.90, 2.00, 2.25, 2.80, 2.90];
-  let aantal = 0;
-  for (let i = 0; i < n; i++) {
-    const o = i * 6;
-    const x0 = lPos[o], y0 = lPos[o + 1], z0 = lPos[o + 2];
-    const x1 = lPos[o + 3], y1 = lPos[o + 4], z1 = lPos[o + 5];
-    const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5, mz = (z0 + z1) * 0.5;
-    const segLen = Math.hypot(x1 - x0, y1 - y0, z1 - z0);
-    let weg = false;
-    // 1. Lijnen van de 7 verwijderde low-poly voetgangers (korte segmenten < 0.85 m binnen hun cilinder)
-    if (my > 0.02 && my < 1.95 && segLen < 0.85) {
-      for (let v = 0; v < VOETGANGERS.length; v++) {
-        if (Math.hypot(mx - VOETGANGERS[v][0], mz - VOETGANGERS[v][1]) < 1.22) { weg = true; break; }
-      }
-    }
-    // 2. Oude zwevende zwarte letters van Blaricumsche Boekhandel (vervangen door echte oranje bovenlichtpanelen!)
-    if (!weg && segLen < 0.45 && mx > -12.5 && mx < 7.2 && mz > 4.4 && mz < 18.8 && my > 2.62 && my < 3.26) {
-      weg = true;
-    }
-    // 3. Eventueel achtergebleven antennelijntjes op de oude Porsche-plek langs de kruising
-    if (!weg && mx > -27.4 && mx < -24.3 && mz > 19.5 && mz < 24.1 && my > 1.30 && my < 1.92) {
-      weg = true;
-    }
-    // 4. Horizontale Blender-bloknaden midden over de bakstenen achtergevel van Monastic
-    if (!weg && lEig[i * 3 + 2] === 0 && Math.abs(y0 - y1) < 0.025) {
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      if (mx > 7.0 && mx < 12.9 && mz > -5.6 && mz < 5.8 && len > 0.75) {
-        for (const sy of snedeY) {
-          if (Math.abs(my - sy) < 0.03) { weg = true; break; }
-        }
-      }
-      if (!weg && mx > 7.5 && mx < 8.4 && mz > -2.1 && mz < -1.3 && my > 1.32 && my < 1.46 && len > 0.3) {
-        weg = true;
-      }
-    }
-    if (!weg) { houd[i] = 1; aantal++; }
-  }
-  const nlPos = new Float32Array(aantal * 6), nlN = new Int8Array(aantal * 8), nlEig = new Float32Array(aantal * 3);
-  let j = 0;
-  for (let i = 0; i < n; i++) {
-    if (!houd[i]) continue;
-    nlPos.set(lPos.subarray(i * 6, i * 6 + 6), j * 6);
-    nlN.set(lN.subarray(i * 8, i * 8 + 8), j * 8);
-    nlEig.set(lEig.subarray(i * 3, i * 3 + 3), j * 3);
-    j++;
-  }
-  return { lPos: nlPos, lN: nlN, lEig: nlEig };
-}
 
 // Hulpje om een instanced vector-lijnmesh te bouwen voor koets of wiel.
 function bouwLijnMesh(lPos, lN, lEig, lijnMat) {
@@ -2450,7 +2256,7 @@ async function begin() {
   STANDEN.plein = { oog: [-34.8, 3.85, 3.6], doel: [-24.2, 1.55, -7.8], hoek: 38 };
   STANDEN.erf = { oog: [21.8, 2.65, 3.1], doel: [11.2, 2.1, -0.8], hoek: 39 };
 
-  const model = await (await fetch('model/model.json')).json();
+  const model = await (await fetch(MODELMAP + 'model.json')).json();
   vakNamen = model.slots;
   const id = Object.fromEntries(vakNamen.map((naam, i) => [naam, i]));
   const [vPos, vVak, rPosRaw, rNorRaw, rVakRaw, lPosRaw, lNRaw, lEigRaw] = await Promise.all([
@@ -2464,7 +2270,9 @@ async function begin() {
   // Splits de Porsche 930 Turbo (koets + 4 rechtgezette wielen van uitsluitend autowiel/metaal) los van het dorp.
   const gesplitst = splitsPorsche(rPosRaw, rNorRaw, rVakRaw, lPosRaw, lNRaw, lEigRaw, id.wit, id.lamp, id.autowiel, id.metaal);
   // Verwijder zowel de 7 statische low-poly voetgangers als storende horizontale Blender-bloknaden op de achtergevel.
-  const { lPos, lN, lEig } = schoonAchtergevelLijnen(gesplitst.statisch.lPos, gesplitst.statisch.lN, gesplitst.statisch.lEig);
+  // De correcties die de demo over het oude model legde (Chapeau, boekhandelborden, erf, intercom, poppen, naden)
+  // zijn weg: het dorp komt nu zoals het is uit de bron.
+  const { lPos, lN, lEig } = gesplitst.statisch;
 
   // Haal straatlantaarn-glazen los, filter statische voetgangers én verwijder oude losse boekhandel-letters!
   const lantaarnSplit = splitsLantaarnGlas(
@@ -2535,18 +2343,10 @@ async function begin() {
   lijn.renderOrder = 10;
   scene.add(lijn);
 
-  // Repareer Bistrot Chapeau: voeg ontbrekende noord- en westgevel, kruisdak en schoorsteen toe!
-  const chapeau = bouwChapeauHerstel(mat, lMat, id);
-  scene.add(chapeau.vlakMesh, chapeau.lijnMesh);
-  slagMeshes = [vlakMesh, rompMesh, chapeau.vlakMesh];
+  slagMeshes = [vlakMesh, rompMesh];
 
   const gloed = gloedBeeld();
 
-  // Authentieke Blaricumsche Boekhandel bovenlichtborden + handgetekende erfaankleding bij het Monastic-kantoor!
-  boekhandelBorden = bouwBoekhandelBorden();
-  scene.add(boekhandelBorden.groep);
-  erfDetails = bouwErfDetails();
-  scene.add(erfDetails.groep);
 
   // De strakke Ligne Claire Porsche 930 Turbo als subtiele Blaricum-bijrol (zonder rookwolkjes)
   pLijnMat = lijnShader(0.24);
@@ -2554,9 +2354,7 @@ async function begin() {
   porsche = bouwPorscheLeven(gesplitst.porsche, rompMat, pRandMat, pLijnMat, gloed);
   scene.add(porsche.group, porsche.uitlaatGroep);
 
-  // De echte Monastic-intercom + wandlantaarn — bewust GEEN 3D-poppetjes of schimmen in het dorp!
-  intercom = bouwIntercom(gloed, lMat.uniforms.uRes, lMat.uniforms.uLijn);
-  scene.add(intercom.group);
+  // De intercom met wandlantaarn zit in het model, op de plek die de eigenaar aanwees.
 
   // Wolken rondom het dorp + fijne nachtsterren
   const plekken = [[-520, 190, -640, 300], [260, 250, -820, 380], [760, 170, -300, 260], [-820, 230, 180, 340], [520, 210, 640, 300], [-240, 260, 860, 360],
