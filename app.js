@@ -2413,7 +2413,7 @@ function pasBlad(p) {
     if (zicht > 0.5) nu = i + 1;
     if (b.z !== zicht) { b.z = zicht; b.el.style.opacity = zicht.toFixed(3); b.el.style.transform = `translateY(${((1 - zicht) * 14).toFixed(1)}px)`; b.el.style.visibility = zicht > 0.01 ? 'visible' : 'hidden'; }
   });
-  if (volTeller && volTeller._n !== nu) { volTeller._n = nu; volTeller.textContent = nu ? String(nu).padStart(2, '0') + ' / ' + String(volBlokken.length).padStart(2, '0') : ''; }
+  // (De teller linksonder is vervallen: bij losse regels telt er niets af.)
 }
 // De route van de auto: van het westen de Torenlaan in, over het zebrapad, tot zes meter voor de oversteek.
 const OCHTEND_ROUTE = new THREE.CatmullRomCurve3([
