@@ -1341,7 +1341,8 @@ function bouwChapeauHerstel(vlakMat, lijnMat, id) {
   const xW = -41.40, xO = -31.58, zN = 10.72, zZ = 17.60;
   const y0 = 0.08, yG = 4.12, yNok = 9.18, zNok = 14.15, xNok = -37.28;
   const brick = id.baksteen_rood >= 0 ? id.baksteen_rood : 15;
-  const dak = id.dak_lei >= 0 ? id.dak_lei : 21;
+  // Het dak van Bistrot Chapeau heeft oranje pannen (dronefoto van de eigenaar, 2 december); het stond op lei.
+  const dak = id.dak_oranje >= 0 ? id.dak_oranje : 23;
   const ruit = id.ruit_aan >= 0 ? id.ruit_aan : id.ruit_donker;
   const kozijn = id.kozijn_wit >= 0 ? id.kozijn_wit : 33;
   const zwart = id.zwart >= 0 ? id.zwart : 41;
@@ -1444,6 +1445,50 @@ function bouwChapeauHerstel(vlakMat, lijnMat, id) {
     // de scheiding tussen de twee terrassen
     [[-34.75, 31.15], [-36.9, 28.3]],
   ];
+  // De parasols hebben in het echt een geschulpte rand: onder elke zijde van het achtkantige doek hangen drie
+  // schulpen van 15 cm. De mintgroene (TERRAS_PARASOLS, laatste getal 1) krijgen de rand in hun eigen kleur.
+  for (const [cx, cz, straal, draai, mint] of TERRAS_PARASOLS) {
+    const vak = mint ? id.dak_koper : id.luifel, hoek = (k) => (draai + 45 * k) * Math.PI / 180;
+    for (let k = 0; k < 8; k++) {
+      const A = [cx + straal * Math.cos(hoek(k)), 2.005, cz + straal * Math.sin(hoek(k))], B = [cx + straal * Math.cos(hoek(k + 1)), 2.005, cz + straal * Math.sin(hoek(k + 1))];
+      const ne = [Math.cos(hoek(k + 0.5)), 0, Math.sin(hoek(k + 0.5))];
+      for (let j = 0; j < 3; j++) {
+        const op = (t, zak) => [A[0] + (B[0] - A[0]) * (j + t) / 3, 2.005 - zak, A[2] + (B[2] - A[2]) * (j + t) / 3];
+        const a = op(0, 0), b = op(1, 0), p1 = op(0.2, 0.11), p2 = op(0.5, 0.15), p3 = op(0.8, 0.11);
+        driehoek(a, p1, p2, vak); driehoek(a, p2, p3, vak); driehoek(a, p3, b, vak);
+        voegLijn(a, p1, ne, [0, -1, 0], 0.6); voegLijn(p1, p2, ne, [0, -1, 0], 0.6); voegLijn(p2, p3, ne, [0, -1, 0], 0.6); voegLijn(p3, b, ne, [0, -1, 0], 0.6);
+      }
+    }
+  }
+  // De rozenboog bij de ingang van het terras van Schutte: twee witte bogen van dun staal, een halve meter uit
+  // elkaar, met sporten ertussen. Hij staat in de opening van de heg.
+  {
+    const wit = id.kozijn_wit, C = [-45.95, 43.95], d = [-0.7071, 0.7071], nr = [0.7071, 0.7071], half = 0.95, voet = 1.45, dik = 0.035;
+    const punt = (langs, y, diep) => [C[0] + d[0] * langs + nr[0] * diep, y, C[1] + d[1] * langs + nr[1] * diep];
+    const boog = [];                                          // de middellijn van één boog: paal, halve cirkel, paal
+    for (const y of [0, 0.5, 1.0, voet]) boog.push([-half, y]);
+    for (let k = 1; k < 12; k++) boog.push([-half * Math.cos(k * Math.PI / 12), voet + half * Math.sin(k * Math.PI / 12)]);
+    for (const y of [voet, 1.0, 0.5, 0]) boog.push([half, y]);
+    for (const diep of [-0.28, 0.28]) {
+      for (let k = 0; k + 1 < boog.length; k++) {
+        const [l0, y0] = boog[k], [l1, y1] = boog[k + 1], tl = l1 - l0, ty = y1 - y0, t = Math.hypot(tl, ty), ol = -ty / t * dik, oy = tl / t * dik;
+        vierhoek(punt(l0 - ol, y0 - oy, diep), punt(l1 - ol, y1 - oy, diep), punt(l1 + ol, y1 + oy, diep), punt(l0 + ol, y0 + oy, diep), wit);
+        voegLijn(punt(l0 + ol, y0 + oy, diep), punt(l1 + ol, y1 + oy, diep), [nr[0], 0, nr[1]], [0, 1, 0], 0.6);
+        voegLijn(punt(l0 - ol, y0 - oy, diep), punt(l1 - ol, y1 - oy, diep), [nr[0], 0, nr[1]], [0, -1, 0], 0.6);
+      }
+    }
+    for (let k = 1; k < boog.length - 1; k += 2) {            // de sporten tussen de twee bogen
+      const [l, y] = boog[k];
+      vierhoek(punt(l, y - 0.02, -0.28), punt(l, y - 0.02, 0.28), punt(l, y + 0.02, 0.28), punt(l, y + 0.02, -0.28), wit);
+      voegLijn(punt(l, y + 0.02, -0.28), punt(l, y + 0.02, 0.28), [d[0], 0, d[1]], [0, 1, 0], 0.5);
+    }
+  }
+  // Links van Schutte ligt een bestrate parkeerplaats (het gras is daar in pasTerrassenAan erf geworden). Drie
+  // witte strepen geven de vakken aan.
+  for (let i = 0; i < 3; i++) {
+    const bx = -59.6 - 1.815 * i, bz = 48.6 + 1.7175 * i, ex = bx - 3.09, ez = bz - 3.27, hx = -0.726 * 0.06, hz = 0.687 * 0.06;
+    vierhoek([bx - hx, 0.07, bz - hz], [bx + hx, 0.07, bz + hz], [ex + hx, 0.07, ez + hz], [ex - hx, 0.07, ez - hz], id.markering);
+  }
   const HB = 0.25, HY0 = 0.0, HY1 = 0.95, hegP = (q, y) => [q[0], y, q[1]];
   for (const lijn of HEGGEN) {
     const n = lijn.length, links = [], rechts = [];
@@ -2535,6 +2580,63 @@ function zonderTerrasmeubels(vPos, vVak, id) {
 // Het nieuwe terras: alle tafels en stoelen als drie samengevoegde vormen (staal, zitting, blad), elk in twee tonen
 // naar de zon, met een inktrand eromheen (dezelfde vorm iets groter, alleen de achterkant) en het vlechtwerk als
 // een paar lijnen op de zitting. In Strip in de drie inkten, anders in staal, riet en marmer.
+// ---- De terrassen van Chapeau en Schutte naar de dronefoto's van de eigenaar (2 december). Wat in de bestanden van
+// het model zelf anders moet, gebeurt hier bij het laden; wat erbij komt (heggen, schulpranden, rozenboog,
+// parkeerstrepen) bouwt bouwChapeauHerstel.
+// De parasols op beide terrassen: midden, straal, draaiing van het achtkant in graden, en 1 = mintgroen.
+const TERRAS_PARASOLS = [[-47.25, 16.0, 1.43, 14.1, 0], [-50.75, 16.0, 1.44, 9.6, 0], [-35.5, 21.25, 1.44, 7.2, 0], [-36.75, 30.25, 1.44, 1.2, 0],
+  [-38.75, 33.75, 1.44, 13.3, 1], [-43.75, 34.25, 1.44, 11.6, 0], [-48.5, 36.5, 1.5, 15.3, 1], [-53.25, 38.0, 1.45, 19.0, 0], [-50.25, 39.0, 1.44, 17.8, 0],
+  [-43.25, 39.75, 1.43, 25.1, 1], [-46.5, 42.25, 1.44, 43.6, 0], [-54.5, 42.75, 1.43, 18.7, 1], [-50.75, 44.25, 1.44, 29.1, 0]];
+// De boom die midden op het terras van Schutte stond, staat in het echt bij de parkeerplaats en is groter.
+const SCHUTTE_BOOM = { van: [-52.33, 38.25], naar: [-60.6, 46.4], schaal: 1.5, straal: 2.5 };
+// Het rieten dak van Schutte is in het echt een hoge kap; in het model was hij laag. Alles boven de goot (2,4 m)
+// binnen de plattegrond van het dak wordt 1,4 keer zo hoog: de nok gaat van 7,6 naar 9,7 m.
+const SCHUTTE_DAK = { x0: -70, x1: -36, z0: 17, z1: 41, goot: 2.4, keer: 1.4, cel: 0.25 };
+function pasTerrassenAan(vPos, vVak, id) {
+  const D = SCHUTTE_DAK, breed = Math.ceil((D.x1 - D.x0) / D.cel), diep = Math.ceil((D.z1 - D.z0) / D.cel), masker = new Uint8Array(breed * diep);
+  const n = vPos.length / 9;
+  for (let t = 0; t < n; t++) {
+    const o = t * 9, s = vVak[t * 6];
+    const mx = (vPos[o] + vPos[o + 3] + vPos[o + 6]) / 3, my = (vPos[o + 1] + vPos[o + 4] + vPos[o + 7]) / 3, mz = (vPos[o + 2] + vPos[o + 5] + vPos[o + 8]) / 3;
+    // mintgroene parasols
+    if (s === id.luifel) for (const [cx, cz, , , mint] of TERRAS_PARASOLS) if (mint && Math.hypot(mx - cx, mz - cz) < 1.6) { vVak[t * 6] = vVak[t * 6 + 2] = vVak[t * 6 + 4] = id.dak_koper; break; }
+    // de parkeerplaats links van Schutte: gras en border worden erf
+    if (my < 0.3 && (s === id.border || s === id.gazon || s === id.berm) && mx > -67 && mx < -58.6 && mz > 37.5 && mz < 53.5) vVak[t * 6] = vVak[t * 6 + 2] = vVak[t * 6 + 4] = id.erf;
+    // de plattegrond van het rieten dak: elke driehoek van het dak kleurt de cellen onder zich
+    if (s === id.dak_riet && mx > D.x0 && mx < D.x1 && mz > D.z0 && mz < D.z1) {
+      const ax = vPos[o], az = vPos[o + 2], bx = vPos[o + 3], bz = vPos[o + 5], cx = vPos[o + 6], cz = vPos[o + 8];
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - D.x0) / D.cel)), i1 = Math.min(breed - 1, Math.floor((Math.max(ax, bx, cx) - D.x0) / D.cel));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - D.z0) / D.cel)), j1 = Math.min(diep - 1, Math.floor((Math.max(az, bz, cz) - D.z0) / D.cel));
+      const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(det) < 1e-9) continue;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const px = D.x0 + (i + 0.5) * D.cel, pz = D.z0 + (j + 0.5) * D.cel;
+        const l1 = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) / det, l2 = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) / det;
+        if (l1 >= -0.15 && l2 >= -0.15 && 1 - l1 - l2 >= -0.15) masker[j * breed + i] = 1;
+      }
+    }
+  }
+  const onderDak = (x, z) => { const i = Math.floor((x - D.x0) / D.cel), j = Math.floor((z - D.z0) / D.cel); return i >= 0 && j >= 0 && i < breed && j < diep && masker[j * breed + i] === 1; };
+  const til = (arr, o) => { const y = arr[o + 1]; if (y > D.goot + 0.05 && onderDak(arr[o], arr[o + 2])) arr[o + 1] = D.goot + (y - D.goot) * D.keer; };
+  for (let t = 0; t < n; t++) { const s = vVak[t * 6]; if (s === id.luifel || s === id.dak_koper || s === id.g_grijs) continue; til(vPos, t * 9); til(vPos, t * 9 + 3); til(vPos, t * 9 + 6); }
+  return til;
+}
+// De lijnen en de ronde vormen volgen: het dak omhoog, de boom naar zijn nieuwe plek.
+function pasTerrasLijnenEnRompAan(til, lPos, rPos, rVak, id) {
+  const B = SCHUTTE_BOOM, inBoom = (x, z, r) => Math.hypot(x - B.van[0], z - B.van[1]) < r;
+  const verplaats = (arr, o) => { arr[o] = B.naar[0] + (arr[o] - B.van[0]) * B.schaal; arr[o + 1] *= B.schaal; arr[o + 2] = B.naar[1] + (arr[o + 2] - B.van[1]) * B.schaal; };
+  for (let o = 0; o < lPos.length; o += 6) {
+    // lijnen van de kruin (boven de parasols) en van de stam (dicht bij het midden) gaan met de boom mee
+    const kruin = lPos[o + 1] > 2.75 && lPos[o + 4] > 2.75 && inBoom(lPos[o], lPos[o + 2], B.straal) && inBoom(lPos[o + 3], lPos[o + 5], B.straal);
+    const stam = inBoom(lPos[o], lPos[o + 2], 0.45) && inBoom(lPos[o + 3], lPos[o + 5], 0.45);
+    if (kruin || stam) { verplaats(lPos, o); verplaats(lPos, o + 3); } else { til(lPos, o); til(lPos, o + 3); }
+  }
+  for (let t = 0; t < rPos.length / 9; t++) {
+    const s = rVak[t * 6], o = t * 9, boom = s === id.stam || s === id.blad_a || s === id.blad_b || s === id.blad_c;
+    if (boom) { if (inBoom((rPos[o] + rPos[o + 3] + rPos[o + 6]) / 3, (rPos[o + 2] + rPos[o + 5] + rPos[o + 8]) / 3, B.straal)) { verplaats(rPos, o); verplaats(rPos, o + 3); verplaats(rPos, o + 6); } }
+    else { til(rPos, o); til(rPos, o + 3); til(rPos, o + 6); }
+  }
+}
 // In het ochtendverhaal zit aan deze tafel de man met de espresso; zijn tekening brengt stoel en tafel zelf mee.
 const TERRAS_FIGUURTAFEL = OCHTEND ? 10 : -1;
 function bouwTerras() {
@@ -3115,6 +3217,8 @@ async function begin() {
 
   // Haal straatlantaarn-glazen los, filter statische voetgangers én verwijder oude losse boekhandel-letters!
   const zonderMeubels = zonderTerrasmeubels(vPos, vVak, id);
+  const tilDak = pasTerrassenAan(zonderMeubels.vPos, zonderMeubels.vVak, id);
+  pasTerrasLijnenEnRompAan(tilDak, lPos, gesplitst.statisch.rPos, gesplitst.statisch.rVak, id);
   const lantaarnSplit = splitsLantaarnGlas(
     zonderMeubels.vPos, zonderMeubels.vVak,
     gesplitst.statisch.rPos, gesplitst.statisch.rNor, gesplitst.statisch.rVak,
