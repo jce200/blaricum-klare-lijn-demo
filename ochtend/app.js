@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STIJLEN } from './stijlen.js';
 import { STEMMINGEN, paletRij, zonRichting, hex, stripStemming } from './stemmingen.js';
+import { bouwKantoor, kantoorCamera } from './kantoor.js';
 import { bouwIntercom, bouwBelHandCel, bouwBoekhandelBorden, bouwErfDetails, bouwDorpFiguren, bouwHalSchim, INTERCOM_POS, INTERCOM_NORMAAL } from './verhaal.js';
 
 const vraag = new URLSearchParams(location.search);
@@ -1428,22 +1429,50 @@ function bouwChapeauHerstel(vlakMat, lijnMat, id) {
   voegLijn([sx0, sy1, sz0], [sx0, sy1, sz1], [0, 1, 0], [-1, 0, 0], 0.95);
   voegLijn([sx1, sy1, sz0], [sx1, sy1, sz1], [0, 1, 0], [1, 0, 0], 0.95);
 
-  // Een heg langs de straatkant van het terras (de eigenaar, 1 december): 85 cm hoog op de strook tussen het
-  // terras en de stoep. De camera van het slotbeeld staat erbuiten en kijkt eroverheen: de heg dekt de benen
-  // van de krantenlezer en de poten van tafel en stoelen af.
-  const HEG = [[-32.0, 18.5], [-32.0, 22.75], [-33.25, 25.0], [-34.55, 27.3]];
-  for (let i = 0; i + 1 < HEG.length; i++) {
-    const [ax, az] = HEG[i], [bx, bz] = HEG[i + 1];
-    const lx = bx - ax, lz = bz - az, ll = Math.hypot(lx, lz), dx = -lz / ll * 0.21, dz = lx / ll * 0.21, y0 = 0.10, y1 = 0.97;
-    const p = (x, z, y) => [x, y, z];
-    const A0 = p(ax + dx, az + dz, y0), A1 = p(ax + dx, az + dz, y1), B0 = p(bx + dx, bz + dz, y0), B1 = p(bx + dx, bz + dz, y1);
-    const C0 = p(ax - dx, az - dz, y0), C1 = p(ax - dx, az - dz, y1), D0 = p(bx - dx, bz - dz, y0), D1 = p(bx - dx, bz - dz, y1);
-    const nz1 = [dx / 0.21, 0, dz / 0.21], nz2 = [-dx / 0.21, 0, -dz / 0.21], nb = [0, 1, 0], ne1 = [-lx / ll, 0, -lz / ll], ne2 = [lx / ll, 0, lz / ll];
-    vierhoek(A0, B0, B1, A1, id.haag); vierhoek(C0, D0, D1, C1, id.haag); vierhoek(A1, B1, D1, C1, id.haag);
-    vierhoek(A0, C0, C1, A1, id.haag); vierhoek(B0, D0, D1, B1, id.haag);
-    voegLijn(A1, B1, nz1, nb); voegLijn(C1, D1, nz2, nb); voegLijn(A0, B0, nz1, [0, -1, 0]); voegLijn(C0, D0, nz2, [0, -1, 0]);
-    voegLijn(A0, A1, nz1, ne1); voegLijn(C0, C1, nz2, ne1); voegLijn(B0, B1, nz1, ne2); voegLijn(D0, D1, nz2, ne2);
-    voegLijn(A1, C1, nb, ne1); voegLijn(B1, D1, nb, ne2);
+  // De heggen van de twee terrassen (de eigenaar, 2 december, met dronefoto's): Bistrot Chapeau op de hoek en
+  // Bar Schutte ernaast hebben elk een terras, en die zijn echt gescheiden. Eén heg loopt langs de binnenrand van
+  // de stoep om beide terrassen heen (de rand is uit de stoepvlakken van het model gemeten), met een opening als
+  // ingang van elk terras; een dwarsheg van de stoep naar de gevel van Schutte scheidt de twee. Aan de westkant
+  // buigt de heg van Schutte terug naar het pand. 95 cm hoog, een halve meter breed, in de vlakken en lijnen van
+  // de hagen van het dorp. De camera bij de man met de espresso kijkt eroverheen.
+  const HEGGEN = [
+    // Chapeau (ingang bij de gevel), de hoek om en langs Schutte tot aan de ingang
+    [[-32.12, 19.6], [-32.12, 22.2], [-32.4, 23.8], [-32.8, 25.0], [-33.3, 26.2], [-33.35, 27.4], [-33.4, 28.4], [-33.75, 29.6], [-34.45, 30.9],
+      [-35.31, 32.27], [-36.31, 33.87], [-37.31, 35.07], [-38.31, 36.27], [-40.31, 38.27], [-42.31, 40.27], [-44.31, 42.47], [-45.0, 43.0]],
+    // Schutte, van de ingang naar het westen en terug naar het pand
+    [[-46.9, 44.9], [-48.31, 46.07], [-50.31, 47.67], [-52.31, 49.27], [-54.31, 50.87], [-56.31, 52.27], [-58.8, 49.7]],
+    // de scheiding tussen de twee terrassen
+    [[-34.75, 31.15], [-36.9, 28.3]],
+  ];
+  const HB = 0.25, HY0 = 0.0, HY1 = 0.95, hegP = (q, y) => [q[0], y, q[1]];
+  for (const lijn of HEGGEN) {
+    const n = lijn.length, links = [], rechts = [];
+    for (let i = 0; i < n; i++) {
+      const [x, z] = lijn[i], v = lijn[Math.max(0, i - 1)], w = lijn[Math.min(n - 1, i + 1)];
+      const r1 = i > 0 ? [x - v[0], z - v[1]] : [w[0] - x, w[1] - z], r2 = i < n - 1 ? [w[0] - x, w[1] - z] : r1;
+      const l1 = Math.hypot(r1[0], r1[1]), l2 = Math.hypot(r2[0], r2[1]);
+      const ax = r1[0] / l1, az = r1[1] / l1, bx = r2[0] / l2, bz = r2[1] / l2;
+      let mx = -(az + bz), mz = ax + bx; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;      // verstek op de knik
+      const breed = HB / Math.max(0.5, mx * -az + mz * ax);
+      links.push([x + mx * breed, z + mz * breed]); rechts.push([x - mx * breed, z - mz * breed]);
+    }
+    for (let i = 0; i + 1 < n; i++) {
+      const l0 = links[i], l1 = links[i + 1], r0 = rechts[i], r1 = rechts[i + 1];
+      const dx = lijn[i + 1][0] - lijn[i][0], dz = lijn[i + 1][1] - lijn[i][1], dl = Math.hypot(dx, dz);
+      const nl = [-dz / dl, 0, dx / dl], nr = [dz / dl, 0, -dx / dl];
+      vierhoek(hegP(l0, HY0), hegP(l1, HY0), hegP(l1, HY1), hegP(l0, HY1), id.haag);
+      vierhoek(hegP(r0, HY0), hegP(r1, HY0), hegP(r1, HY1), hegP(r0, HY1), id.haag);
+      vierhoek(hegP(l0, HY1), hegP(l1, HY1), hegP(r1, HY1), hegP(r0, HY1), id.haag);
+      voegLijn(hegP(l0, HY1), hegP(l1, HY1), nl, [0, 1, 0]); voegLijn(hegP(r0, HY1), hegP(r1, HY1), nr, [0, 1, 0]);
+      voegLijn(hegP(l0, HY0), hegP(l1, HY0), nl, [0, -1, 0]); voegLijn(hegP(r0, HY0), hegP(r1, HY0), nr, [0, -1, 0]);
+    }
+    for (const [i, j] of [[0, 1], [n - 1, n - 2]]) {                                                  // de twee koppen
+      const l = links[i], r = rechts[i], kx = lijn[i][0] - lijn[j][0], kz = lijn[i][1] - lijn[j][1], kl = Math.hypot(kx, kz);
+      const nk = [kx / kl, 0, kz / kl], nl = [-nk[2], 0, nk[0]];
+      vierhoek(hegP(l, HY0), hegP(r, HY0), hegP(r, HY1), hegP(l, HY1), id.haag);
+      voegLijn(hegP(l, HY0), hegP(l, HY1), nk, nl); voegLijn(hegP(r, HY0), hegP(r, HY1), nk, [-nl[0], 0, -nl[2]]);
+      voegLijn(hegP(l, HY1), hegP(r, HY1), nk, [0, 1, 0]);
+    }
   }
   const vlakGeo = driehoeken(new Float32Array(vPos), { vak: [new Uint8Array(vVak), 2] });
   const vlakMesh = new THREE.Mesh(vlakGeo, vlakMat);
@@ -2297,6 +2326,28 @@ const FIGUREN = [
 // ?verhaal=film toont de vier gemonteerde shots van de vorige proef.
 const OCHTEND = vraag.get('verhaal') !== 'film';
 if (OCHTEND) document.body.classList.add('ochtend');
+// ---- De beeldvullende versie (de eigenaar, 1 december): het ochtendverhaal zonder kader en balken, met de
+// teksten van monastic.nl als bladopmaak over het beeld, en een slot in het kantoor op de bovenste verdieping.
+// Het ochtendverhaal zelf beslaat het eerste deel van het scrollen (VOL_DEEL); daarna stijgt de camera op, vliegt
+// over de daken naar het dakraam van het pand aan de Meentweg, het beeld dipt naar inkt en gaat binnen verder
+// (kantoor.js). Aan met data-volbeeld op <html> of ?vol in het adres.
+const VOL = OCHTEND && (document.documentElement.dataset.volbeeld !== undefined || vraag.has('vol'));
+const VOL_DEEL = 0.8, VOL_DIP = 0.58;
+if (VOL) document.body.classList.add('vol');
+// De vlucht naar het dakraam, punt voor punt tegen de hoogtekaart gelegd (nergens een dak binnen een meter).
+const VOL_VLUCHT = new THREE.CatmullRomCurve3([[-29.0, 1.5, 17.0], [-27.5, 4.5, 19.5], [-23, 10.5, 22.5], [-14, 13.5, 23], [-5, 13.0, 20.5], [-0.2, 11.2, 15.8], [0.6, 9.6, 12.1]].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
+const VOL_RAAM = new THREE.Vector3(0.3, 8.4, 10.75), VOL_STRAAT = new THREE.Vector3(-28.6, 1.3, 5.0);
+const volBlokken = [...document.querySelectorAll('.vol-blok')].map((el) => ({ el, van: +el.dataset.van, tot: +el.dataset.tot }));
+const volTeller = document.getElementById('vol-teller');
+function pasBlad(p) {
+  let nu = 0;
+  volBlokken.forEach((b, i) => {
+    const zicht = smooth01((p - b.van) / 0.025) * (b.tot >= 1 ? 1 : 1 - smooth01((p - b.tot + 0.025) / 0.025));
+    if (zicht > 0.5) nu = i + 1;
+    if (b.z !== zicht) { b.z = zicht; b.el.style.opacity = zicht.toFixed(3); b.el.style.transform = `translateY(${((1 - zicht) * 14).toFixed(1)}px)`; b.el.style.visibility = zicht > 0.01 ? 'visible' : 'hidden'; }
+  });
+  if (volTeller && volTeller._n !== nu) { volTeller._n = nu; volTeller.textContent = nu ? String(nu).padStart(2, '0') + ' / ' + String(volBlokken.length).padStart(2, '0') : ''; }
+}
 // De route van de auto: van het westen de Torenlaan in, over het zebrapad, tot zes meter voor de oversteek.
 const OCHTEND_ROUTE = new THREE.CatmullRomCurve3([
   // Rechts van de vluchtheuvel in het zebrapad (de zuidoostelijke rijbaan): de eerste versie reed er links langs.
@@ -2713,7 +2764,10 @@ function berekenScrollU() {
 
 function pasDagScrollToe(uRaw, forceSlag = false) {
   if (!dagStaten) return;
-  const u = Math.max(0, Math.min(1, uRaw));
+  const pagina = Math.max(0, Math.min(1, uRaw));
+  const u = VOL ? Math.min(1, pagina / VOL_DEEL) : pagina;      // het ochtendverhaal zelf
+  const slot = VOL ? Math.max(0, (pagina - VOL_DEEL) / (1 - VOL_DEEL)) : 0;   // de vlucht naar en het verblijf in het kantoor
+  if (VOL) pasBlad(modus === 'scroll' ? pagina : -1);
   // Het verhaal is gemonteerd: vier shots achter elkaar, elk een kwart van het scrollen, met een harde las ertussen.
   // Binnen een shot schuift het licht een eind op naar het volgende tijdstip; op de las verspringt de tijd, zoals
   // in een film.
@@ -2774,6 +2828,15 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
   tmpDoel.lerpVectors(shot.doel[0], shot.doel[1], sf);
   let ochtend = null;
   if (OCHTEND) ochtend = ochtendCamera(u, tmpOog, tmpDoel);
+  if (slot > 0) {
+    ochtendOp.set(0, 1, 0); ochtend.rol = 0;
+    if (slot < VOL_DIP) {
+      const s = slot / VOL_DIP, zacht = s * s * (3 - 2 * s);
+      VOL_VLUCHT.getPointAt(zacht, tmpOog);
+      tmpDoel.copy(VOL_STRAAT).lerp(VOL_RAAM, smooth01(s * 1.7));
+      ochtend.hoek = 36 + 6 * zacht;
+    } else ochtend.hoek = kantoorCamera((slot - VOL_DIP) / (1 - VOL_DIP), tmpOog, tmpDoel);
+  }
 
   tmpVooruit.subVectors(tmpDoel, tmpOog).normalize();
   tmpRechts.crossVectors(tmpVooruit, tmpUp).normalize();
@@ -2797,7 +2860,7 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
     const las = Math.abs(u * SHOTS.length - Math.round(u * SHOTS.length)) / SHOTS.length;
     const bijLas = Math.round(u * SHOTS.length) > 0 && Math.round(u * SHOTS.length) < SHOTS.length;
     const dek = bijLas ? Math.max(0, 1 - las / 0.010) : 0;
-    if (OCHTEND) { if (knipEl._dek) { knipEl._dek = 0; knipEl.style.opacity = '0'; } }
+    if (OCHTEND) { const dip = slot > 0 ? Math.max(0, 1 - Math.abs(slot - VOL_DIP) / 0.075) : 0; if (knipEl._dek !== dip) { knipEl._dek = dip; knipEl.style.opacity = smooth01(dip * 1.5).toFixed(3); } }
     else if (knipEl._dek !== dek) { knipEl._dek = dek; knipEl.style.opacity = dek.toFixed(3); }
   }
   // De titels staan in het dorp: alleen die van dit shot, en hij komt op na de las.
@@ -3039,6 +3102,7 @@ async function begin() {
   }
 
   scene.add(bouwTerras());
+  if (VOL) scene.add(bouwKantoor('woordmerk.svg'));
   if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); }
 
   // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
