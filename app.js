@@ -1483,6 +1483,18 @@ function bouwChapeauHerstel(vlakMat, lijnMat, id) {
       voegLijn(punt(l, y + 0.02, -0.28), punt(l, y + 0.02, 0.28), [d[0], 0, d[1]], [0, 1, 0], 0.5);
     }
   }
+  // De nokvorst van het rieten dak van Schutte: een ronde grijze rug over de hele nok, zoals op de foto's.
+  for (let i = 0; i + 1 < SCHUTTE_NOK.length; i++) {
+    const A = SCHUTTE_NOK[i], B = SCHUTTE_NOK[i + 1], lx = B[0] - A[0], lz = B[2] - A[2], ll = Math.hypot(lx, lz), dx = -lz / ll, dz = lx / ll;
+    const rug = (P, k) => { const a = Math.PI * k / 5, uit = Math.cos(a) * 0.42; return [P[0] + dx * uit, P[1] - 0.2 + Math.sin(a) * 0.36, P[2] + dz * uit]; };
+    for (let k = 0; k < 5; k++) vierhoek(rug(A, k), rug(B, k), rug(B, k + 1), rug(A, k + 1), id.dak_grijs);
+    voegLijn(rug(A, 0), rug(B, 0), [dx, 0, dz], [0, -1, 0]); voegLijn(rug(A, 5), rug(B, 5), [-dx, 0, -dz], [0, -1, 0]);
+    if (i === 0 || i === SCHUTTE_NOK.length - 2) {                                     // een dichte kop aan beide einden
+      const P = i === 0 ? A : B;
+      for (let k = 1; k < 4; k++) driehoek(rug(P, 0), rug(P, k), rug(P, k + 1), id.dak_grijs);
+      for (let k = 0; k < 5; k++) voegLijn(rug(P, k), rug(P, k + 1), [i === 0 ? -lx / ll : lx / ll, 0, i === 0 ? -lz / ll : lz / ll], [0, 1, 0], 0.7);
+    }
+  }
   // Links van Schutte ligt een bestrate parkeerplaats (het gras is daar in pasTerrassenAan erf geworden). Drie
   // witte strepen geven de vakken aan.
   for (let i = 0; i < 3; i++) {
@@ -2591,7 +2603,13 @@ const TERRAS_PARASOLS = [[-47.25, 16.0, 1.43, 14.1, 0], [-50.75, 16.0, 1.44, 9.6
 const SCHUTTE_BOOM = { van: [-52.33, 38.25], naar: [-60.6, 46.4], schaal: 1.5, straal: 2.5 };
 // Het rieten dak van Schutte is in het echt een hoge kap; in het model was hij laag. Alles boven de goot (2,4 m)
 // binnen de plattegrond van het dak wordt 1,4 keer zo hoog: de nok gaat van 7,6 naar 9,7 m.
-const SCHUTTE_DAK = { x0: -70, x1: -36, z0: 17, z1: 41, goot: 2.4, keer: 1.4, cel: 0.25 };
+// Het is een schilddak: de oostkop liep al schuin af, de westkop was een rechte topgevel. Alles boven de goot
+// binnen 1,2 m van die westkop (langs de nok gemeten: `kopT`) schuift naar binnen, evenredig met de hoogte, tot
+// 4 m bij de nok (`schild`). De nokrichting ligt in beide dakvlakken, dus die blijven vlak; de topgevel wordt het
+// schild en krijgt het riet van het dak.
+const SCHUTTE_DAK = { x0: -73, x1: -36, z0: 17, z1: 43, goot: 2.4, keer: 1.4, cel: 0.25, nokX: 0.937, nokZ: -0.349, kopT: -73.3, nok: 9.68, schild: 4.0 };
+// De nok zelf, na het ophogen en het schild: voor de ronde nokvorst.
+const SCHUTTE_NOK = [[-63.45, 9.68, 31.8], [-60.0, 9.6, 30.5], [-51.3, 9.26, 26.95], [-41.75, 8.98, 23.05]];
 function pasTerrassenAan(vPos, vVak, id) {
   const D = SCHUTTE_DAK, breed = Math.ceil((D.x1 - D.x0) / D.cel), diep = Math.ceil((D.z1 - D.z0) / D.cel), masker = new Uint8Array(breed * diep);
   const n = vPos.length / 9;
@@ -2617,8 +2635,21 @@ function pasTerrassenAan(vPos, vVak, id) {
     }
   }
   const onderDak = (x, z) => { const i = Math.floor((x - D.x0) / D.cel), j = Math.floor((z - D.z0) / D.cel); return i >= 0 && j >= 0 && i < breed && j < diep && masker[j * breed + i] === 1; };
-  const til = (arr, o) => { const y = arr[o + 1]; if (y > D.goot + 0.05 && onderDak(arr[o], arr[o + 2])) arr[o + 1] = D.goot + (y - D.goot) * D.keer; };
-  for (let t = 0; t < n; t++) { const s = vVak[t * 6]; if (s === id.luifel || s === id.dak_koper || s === id.g_grijs) continue; til(vPos, t * 9); til(vPos, t * 9 + 3); til(vPos, t * 9 + 6); }
+  const inKop = (arr, o) => arr[o + 1] > D.goot + 0.05 && arr[o] * D.nokX + arr[o + 2] * D.nokZ < D.kopT && onderDak(arr[o], arr[o + 2]);
+  const til = (arr, o) => {
+    const y = arr[o + 1];
+    if (!(y > D.goot + 0.05 && onderDak(arr[o], arr[o + 2]))) return;
+    const kop = arr[o] * D.nokX + arr[o + 2] * D.nokZ < D.kopT, hoog = D.goot + (y - D.goot) * D.keer;
+    arr[o + 1] = hoog;
+    if (kop) { const f = Math.min(1, (hoog - D.goot) / (D.nok - D.goot)) * D.schild; arr[o] += D.nokX * f; arr[o + 2] += D.nokZ * f; }
+  };
+  for (let t = 0; t < n; t++) {
+    const s = vVak[t * 6], o = t * 9;
+    if (s === id.luifel || s === id.dak_koper || s === id.g_grijs) continue;
+    // de topgevel aan de westkop wordt dakvlak
+    if (s !== id.dak_riet && s !== id.dak_antraciet && inKop(vPos, o) && inKop(vPos, o + 3) && inKop(vPos, o + 6)) vVak[t * 6] = vVak[t * 6 + 2] = vVak[t * 6 + 4] = id.dak_riet;
+    til(vPos, o); til(vPos, o + 3); til(vPos, o + 6);
+  }
   return til;
 }
 // De lijnen en de ronde vormen volgen: het dak omhoog, de boom naar zijn nieuwe plek.
