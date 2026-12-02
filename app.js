@@ -2158,8 +2158,10 @@ const OCHTEND_CAMERA = [
   // heg, en de camera trekt meteen door de straat in (daar komt het paard-en-wagen).
   { u: 0.645, oog: [-34.3, 1.35, 42.6], doel: [-31.1, 1.0, 36.85], op: [0, 1, 0], hoek: 42, rol: -4 },
   { u: 0.73, oog: [-33.6, 1.5, 34.0], doel: [-32.6, 1.2, 25.0], op: [0, 1, 0], hoek: 36, rol: 0 },
-  { u: 0.81, oog: [-31.0, 1.9, 25.6], doel: [-33.7, 0.95, 22.2], op: [0, 1, 0], hoek: 34, rol: 0 },
-  { u: 0.88, oog: [-30.4, 2.0, 23.2], doel: [-33.7, 0.9, 22.2], op: [0, 1, 0], hoek: 32, rol: 0 },
+  // De man krijgt alleen een blik in het voorbijgaan (de eigenaar, 2 december: de camera hoeft niet meer zo op
+  // hem gericht, en mag sneller terug naar de straat).
+  { u: 0.795, oog: [-31.3, 1.7, 27.2], doel: [-33.0, 1.1, 22.4], op: [0, 1, 0], hoek: 36, rol: 0 },
+  { u: 0.85, oog: [-30.2, 1.6, 23.6], doel: [-30.4, 1.25, 13.0], op: [0, 1, 0], hoek: 36, rol: 0 },
   { u: 1.00, oog: [-29.0, 1.5, 17.0], doel: [-28.6, 1.3, 5.0], op: [0, 1, 0], hoek: 36, rol: 0 },
 ];
 const OCHTEND_OOG = new THREE.CatmullRomCurve3(OCHTEND_CAMERA.map((k) => new THREE.Vector3(...k.oog)), false, 'catmullrom', 0.5);

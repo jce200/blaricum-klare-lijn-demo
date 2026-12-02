@@ -78,6 +78,12 @@ for g in groepen:
 # ---- 2. Figuren: de huid (vak `figuur`) geeft de plek; alles binnen 80 cm daarvan en lager dan 2,2 m gaat weg.
 huid = rm[rs == I('figuur')][:, [0, 2]]
 poppen = []
+hoeden = 0
+laag = set(map(tuple, np.round(rm[(rs == I('stam')) & (rm[:, 1] < 1.0)][:, [0, 2]] / 0.5).astype(int)))
+cel = np.round(rm[:, [0, 2]] / 0.5).astype(int)
+echte_stam = np.array([False] * len(rm))
+kandidaat = np.where((rs == I('stam')) & (rm[:, 1] > 1.35) & (rm[:, 1] < 2.2))[0]
+echte_stam[kandidaat] = [any((cx + dx, cz + dz) in laag for dx in (-1, 0, 1) for dz in (-1, 0, 1)) for cx, cz in cel[kandidaat]]
 over = np.ones(len(huid), bool)
 while over.any():
     c = huid[np.where(over)[0][0]]
@@ -87,6 +93,12 @@ while over.any():
 for c in poppen:
     bij = lambda p, r=0.85: np.hypot(p[:, 0] - c[0], p[:, 1] - c[1]) < r
     weg_r |= bij(rm[:, [0, 2]]) & (rm[:, 1] < 2.2) & ~np.isin(rs, BLIJFT)
+    # Een hoed zit in het vak `stam` (bruin), dat hierboven blijft staan omdat het ook boomstammen zijn. Zonder
+    # deze regel bleef de hoed van een weggehaalde pop in de lucht hangen (de eigenaar zag er een bij de stoep
+    # ten noorden van Chapeau). Op hoofdhoogte bij een pop is het vak `stam` een hoed, tenzij er op die plek ook
+    # onder de meter `stam` staat: dan is het een boom.
+    hoed = bij(rm[:, [0, 2]]) & (rm[:, 1] > 1.35) & (rm[:, 1] < 2.2) & (rs == I('stam')) & ~echte_stam
+    hoeden += int(hoed.any()); weg_r |= hoed
     weg_v |= bij(vm[:, [0, 2]]) & (vm[:, 1] < 0.12) & (vs == I('zwart'))
     weg_l |= bij(n['lPos'][:, 0][:, [0, 2]]) & bij(n['lPos'][:, 1][:, [0, 2]]) & (lm[:, 1] > 0.05) & (lm[:, 1] < 2.2)
 
@@ -98,7 +110,7 @@ lengte = np.linalg.norm(o['lPos'][:, 1] - o['lPos'][:, 0], axis=1)
 p_l = in_vak(o['lPos'][:, 0]) & in_vak(o['lPos'][:, 1]) & (lengte < 1.6)
 in_de_weg = in_vak(rm) & ~weg_r
 in_de_weg_l = in_vak(n['lPos'][:, 0]) & in_vak(n['lPos'][:, 1]) & ~weg_l
-print('auto\'s weg', autos_weg, '| blijven (parkeerplaats Schutte)', autos_blijven, '| figuren weg', len(poppen))
+print('auto\'s weg', autos_weg, '| blijven (parkeerplaats Schutte)', autos_blijven, '| figuren weg', len(poppen), '| waarvan met hoed', hoeden)
 print('Porsche uit het oude model:', int(p_r.sum()), 'driehoeken,', int(p_l.sum()), 'lijnen')
 print('op de plek van de Porsche stond in het nieuwe model nog:', int(in_de_weg.sum()), 'driehoeken,', int(in_de_weg_l.sum()), 'lijnen (gaan weg)')
 weg_r |= in_de_weg; weg_l |= in_de_weg_l
