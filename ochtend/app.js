@@ -658,7 +658,9 @@ const rompShader = (vakken, palet, id) => new THREE.ShaderMaterial({
         k = n.y < -0.18 ? palet[s * 2 + 1] : palet[s * 2];
         float kroon = smoothstep(0.88, 0.91, n.y);
         vec3 hoogTint = uBunker > 0.5 ? vec3(0.24, 0.35, 0.46) : vec3(0.45, 0.62, 0.76);
-        k = mix(k, hoogTint, kroon * 0.55);
+        // In de sfeer Strip vervalt die lichtbaan: de blauwige tint is daar donkerder dan de bleke lak en gaf
+        // zachte donkere vlekken op de achterspatborden. In drie inkten is de lak één egaal vlak.
+        k = mix(k, hoogTint, kroon * 0.55 * (1.0 - uStrip));
       } else if (s == ${id.metaal}) {
         // Strakke egale Fuchs-velgen zonder onrustige 3D-schaduwfacetten
         k = palet[s * 2];
@@ -1580,13 +1582,17 @@ function wielIndex(lx, ly, lz, maxR = 0.338, maxHalfW = 0.155) {
   return -1;
 }
 
-function splitsPorsche(rPos, rNor, rVak, lPos, lN, lEig, witSlot, lampSlot, autowielSlot, metaalSlot) {
+function splitsPorsche(rPos, rNor, rVak, lPos, lN, lEig, witSlot, lampSlot, autowielSlot, metaalSlot, zwartSlot) {
   // Ruime y < 1.85 vangt ook de top van de radio-antenne zodat er geen losse staaf op de kruising blijft zweven!
   const inBox = (x, y, z) => x > -27.32 && x < -24.35 && z > 19.55 && z < 24.05 && y > 0.02 && y < 1.85;
   const cx = -25.765, cz = 21.728, yOff = 0.02;
   const fx = -0.338, fz = 0.941;
   const rx = 0.941, rz = 0.338;
 
+  const isAchterVlek = (x, y, z) => {
+    const lx = (x - cx) * rx + (z - cz) * rz, lz = (x - cx) * fx + (z - cz) * fz, ly = y - yOff;
+    return lx > -0.68 && lx < -0.43 && ly > 0.57 && ly < 0.71 && lz < -1.68;
+  };
   const rTriCount = rPos.length / 9;
   const pTriTag = new Int8Array(rTriCount); // -3 = weggooien (antenne), -2 = statisch dorp, -1 = koets, 0..3 = wiel FL/FR/RL/RR
   const tel = { stat: 0, koets: 0, wiel: [0, 0, 0, 0] };
@@ -1598,6 +1604,10 @@ function splitsPorsche(rPos, rNor, rVak, lPos, lN, lEig, witSlot, lampSlot, auto
     if (!inBox(mx, my, mz)) { pTriTag[t] = -2; tel.stat++; continue; }
     // Dunne radio-antenne boven de daklijn weggooien (strakkere Ligne Claire + niets zwevends)
     if (my - yOff > 1.33) { pTriTag[t] = -3; continue; }
+    // Op de achterkant zit in het model een los zwart ovaal schijfje, alleen aan één kant, net boven het
+    // achterlicht (een zestiental driehoeken, 60 tot 65 cm hoog). Een 911 heeft daar niets; in de tekening werd
+    // het een donkere ovale vlek op de lak (de eigenaar, 2 december: "valt een beetje op"). Weg ermee.
+    if (rVak[t * 6] === zwartSlot && isAchterVlek(mx, my, mz)) { pTriTag[t] = -3; continue; }
     const s = rVak[t * 6];
     let wi = -1;
     // Uitsluitend banden ('autowiel') en velgen ('metaal') horen bij de wielen: spatbordlak blijft 100% vast op de koets!
@@ -1669,7 +1679,7 @@ function splitsPorsche(rPos, rNor, rVak, lPos, lN, lEig, witSlot, lampSlot, auto
       pLTag[i] = -2; lTel.stat++; continue;
     }
     const mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5, mz = (z0 + z1) * 0.5;
-    if (my - yOff > 1.32) { pLTag[i] = -3; continue; }
+    if (my - yOff > 1.32 || isAchterVlek(mx, my, mz)) { pLTag[i] = -3; continue; }
     const dx = mx - cx, dz = mz - cz;
     const wi = wielIndex(dx * rx + dz * rz, my - yOff, dx * fx + dz * fz, 0.324, 0.140);
     // Sterke Ligne Claire-vereenvoudiging: korte 3D-mesh-fijnlijntjes (< 13 cm) op de koets weglaten zodat alleen strakke hoofdlijnen overblijven!
@@ -3309,7 +3319,7 @@ async function begin() {
   try { HK.data = await laad('hoogte.bin', Uint8Array); } catch (fout) { console.warn('Geen hoogtekaart: de camera wordt niet tegengehouden.'); }
 
   // Splits de Porsche 930 Turbo (koets + 4 rechtgezette wielen van uitsluitend autowiel/metaal) los van het dorp.
-  const gesplitst = splitsPorsche(rPosRaw, rNorRaw, rVakRaw, lPosRaw, lNRaw, lEigRaw, id.wit, id.lamp, id.autowiel, id.metaal);
+  const gesplitst = splitsPorsche(rPosRaw, rNorRaw, rVakRaw, lPosRaw, lNRaw, lEigRaw, id.wit, id.lamp, id.autowiel, id.metaal, id.zwart);
   // Verwijder zowel de 7 statische low-poly voetgangers als storende horizontale Blender-bloknaden op de achtergevel.
   const { lPos, lN, lEig } = schoonAchtergevelLijnen(gesplitst.statisch.lPos, gesplitst.statisch.lN, gesplitst.statisch.lEig);
 
