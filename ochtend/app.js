@@ -2652,9 +2652,75 @@ function pasTerrassenAan(vPos, vVak, id) {
   }
   return til;
 }
+// ---- Kale takken uit de kruinen (de eigenaar, 2 december: "bomen die alleen wat rechte takken/stokken hebben",
+// bij Moeke en voor de Albert Heijn). In het model heeft een aantal bomen een skelet van dunne houten takken
+// (vak `hout`) binnen de wolk van de kruin. Waar de wolk kleiner is dan het skelet steken ze erdoor, en de
+// tekenstijl maakt er dikke zwarte stokken van. Al het hout boven 2,4 m dat binnen 3,5 m van een stam én onder of
+// naast blad ligt gaat weg, met zijn lijnen; de stam zelf (vak `stam`) blijft. Hout aan gebouwen ligt niet bij een
+// stam onder blad en blijft dus staan.
+// Twee bomen links van Moeke bestaan alleen uit zo'n skelet, zonder kruin: plek en hoogte van de top. Hun takken
+// gaan ook weg en ze krijgen een kruin (een kopie van de boom van het terras van Schutte, 1,4 keer zo groot).
+const KALE_BOMEN = [[-95.95, 72.46, 5.1], [-88.86, 69.43, 5.5]];
+function zonderTakken(vPos, vVak, lPos, rPos, rVak, id) {
+  const CEL = 0.5, X0 = -330, Z0 = -210, BREED = 1060, DIEP = 1140;
+  const cel = (x, z) => { const i = Math.floor((x - X0) / CEL), j = Math.floor((z - Z0) / CEL); return i >= 0 && j >= 0 && i < BREED && j < DIEP ? j * BREED + i : -1; };
+  const stam = new Uint8Array(BREED * DIEP), blad = new Uint8Array(BREED * DIEP);
+  const spreid = (rooster, x, z, straal) => {
+    const i0 = Math.floor((x - X0) / CEL), j0 = Math.floor((z - Z0) / CEL);
+    for (let dj = -straal; dj <= straal; dj++) for (let di = -straal; di <= straal; di++) {
+      if (di * di + dj * dj > straal * straal) continue;
+      const i = i0 + di, j = j0 + dj; if (i >= 0 && j >= 0 && i < BREED && j < DIEP) rooster[j * BREED + i] = 1;
+    }
+  };
+  for (let t = 0; t < rPos.length / 9; t++) {
+    const s = rVak[t * 6], o = t * 9;
+    if (s === id.stam) spreid(stam, (rPos[o] + rPos[o + 3] + rPos[o + 6]) / 3, (rPos[o + 2] + rPos[o + 5] + rPos[o + 8]) / 3, 7);
+    else if (s === id.blad_a || s === id.blad_b || s === id.blad_c) for (let k = 0; k < 9; k += 3) spreid(blad, rPos[o + k], rPos[o + k + 2], 1);
+  }
+  for (const [x, z] of KALE_BOMEN) { spreid(stam, x, z, 7); spreid(blad, x, z, 7); }
+  const weg = new Set(), sleutel = (x, y, z) => Math.round(x * 50) + ',' + Math.round(y * 50) + ',' + Math.round(z * 50);
+  let aantal = 0;
+  for (let t = 0; t < vPos.length / 9; t++) {
+    if (vVak[t * 6] !== id.hout) continue;
+    const o = t * 9, mx = (vPos[o] + vPos[o + 3] + vPos[o + 6]) / 3, my = (vPos[o + 1] + vPos[o + 4] + vPos[o + 7]) / 3, mz = (vPos[o + 2] + vPos[o + 5] + vPos[o + 8]) / 3;
+    const c = cel(mx, mz);
+    if (my < 2.4 || c < 0 || !stam[c] || !blad[c]) continue;
+    for (let k = 0; k < 9; k += 3) weg.add(sleutel(vPos[o + k], vPos[o + k + 1], vPos[o + k + 2]));
+    for (let k = 0; k < 9; k += 3) { vPos[o + k] = mx; vPos[o + k + 1] = -40; vPos[o + k + 2] = mz; }      // een driehoek zonder oppervlak, onder de grond
+    aantal++;
+  }
+  let lijnen = 0;
+  for (let o = 0; o < lPos.length; o += 6) {
+    if (lPos[o + 1] < 2.0 && lPos[o + 4] < 2.0) continue;
+    const c = cel((lPos[o] + lPos[o + 3]) / 2, (lPos[o + 2] + lPos[o + 5]) / 2);
+    if (c < 0 || !stam[c]) continue;
+    if (weg.has(sleutel(lPos[o], lPos[o + 1], lPos[o + 2])) && weg.has(sleutel(lPos[o + 3], lPos[o + 4], lPos[o + 5]))) { lPos[o + 1] = lPos[o + 4] = -40; lPos[o + 3] = lPos[o]; lPos[o + 5] = lPos[o + 2]; lijnen++; }
+  }
+  return { aantal, lijnen };
+}
 // De lijnen en de ronde vormen volgen: het dak omhoog, de boom naar zijn nieuwe plek.
-function pasTerrasLijnenEnRompAan(til, lPos, rPos, rVak, id) {
+function pasTerrasLijnenEnRompAan(til, lPos, rPos, rNor, rVak, id) {
   const B = SCHUTTE_BOOM, inBoom = (x, z, r) => Math.hypot(x - B.van[0], z - B.van[1]) < r;
+  // de kruin van de terrasboom, vóór hij verhuist: het voorbeeld voor de kale bomen
+  const kruin = [];
+  for (let t = 0; t < rPos.length / 9; t++) {
+    const s = rVak[t * 6], o = t * 9;
+    if ((s === id.blad_a || s === id.blad_b || s === id.blad_c) && inBoom((rPos[o] + rPos[o + 3] + rPos[o + 6]) / 3, (rPos[o + 2] + rPos[o + 5] + rPos[o + 8]) / 3, B.straal)) kruin.push(t);
+  }
+  const erbij = kruin.length * KALE_BOMEN.length;
+  const nPos = new rPos.constructor(rPos.length + erbij * 9), nNor = new rNor.constructor(rNor.length + erbij * 9), nVak = new rVak.constructor(rVak.length + erbij * 6);
+  nPos.set(rPos); nNor.set(rNor); nVak.set(rVak);
+  let w = rPos.length / 9;
+  for (const [bx, bz, top] of KALE_BOMEN) for (const t of kruin) {
+    for (let k = 0; k < 9; k += 3) {
+      nPos[w * 9 + k] = bx + (rPos[t * 9 + k] - B.van[0]) * 1.4; nPos[w * 9 + k + 1] = top - 0.4 + (rPos[t * 9 + k + 1] - 4.45) * 1.4; nPos[w * 9 + k + 2] = bz + (rPos[t * 9 + k + 2] - B.van[1]) * 1.4;
+    }
+    for (let k = 0; k < 9; k++) nNor[w * 9 + k] = rNor[t * 9 + k];
+    for (let k = 0; k < 6; k++) nVak[w * 6 + k] = rVak[t * 6 + k];
+    w++;
+  }
+  const oudAantal = rPos.length / 9;
+  rPos = nPos; rVak = nVak;
   const verplaats = (arr, o) => { arr[o] = B.naar[0] + (arr[o] - B.van[0]) * B.schaal; arr[o + 1] *= B.schaal; arr[o + 2] = B.naar[1] + (arr[o + 2] - B.van[1]) * B.schaal; };
   for (let o = 0; o < lPos.length; o += 6) {
     // lijnen van de kruin (boven de parasols) en van de stam (dicht bij het midden) gaan met de boom mee
@@ -2662,11 +2728,12 @@ function pasTerrasLijnenEnRompAan(til, lPos, rPos, rVak, id) {
     const stam = inBoom(lPos[o], lPos[o + 2], 0.45) && inBoom(lPos[o + 3], lPos[o + 5], 0.45);
     if (kruin || stam) { verplaats(lPos, o); verplaats(lPos, o + 3); } else { til(lPos, o); til(lPos, o + 3); }
   }
-  for (let t = 0; t < rPos.length / 9; t++) {
+  for (let t = 0; t < oudAantal; t++) {
     const s = rVak[t * 6], o = t * 9, boom = s === id.stam || s === id.blad_a || s === id.blad_b || s === id.blad_c;
     if (boom) { if (inBoom((rPos[o] + rPos[o + 3] + rPos[o + 6]) / 3, (rPos[o + 2] + rPos[o + 5] + rPos[o + 8]) / 3, B.straal)) { verplaats(rPos, o); verplaats(rPos, o + 3); verplaats(rPos, o + 6); } }
     else { til(rPos, o); til(rPos, o + 3); til(rPos, o + 6); }
   }
+  return { rPos: nPos, rNor: nNor, rVak: nVak };
 }
 // In het ochtendverhaal zit aan deze tafel de man met de espresso; zijn tekening brengt stoel en tafel zelf mee.
 const TERRAS_FIGUURTAFEL = OCHTEND ? 10 : -1;
@@ -3248,8 +3315,10 @@ async function begin() {
 
   // Haal straatlantaarn-glazen los, filter statische voetgangers én verwijder oude losse boekhandel-letters!
   const zonderMeubels = zonderTerrasmeubels(vPos, vVak, id);
+  const takken = zonderTakken(zonderMeubels.vPos, zonderMeubels.vVak, lPos, gesplitst.statisch.rPos, gesplitst.statisch.rVak, id);
+  if (vraag.has('meld')) console.log('proefvrouw takken weg', takken.aantal, 'lijnen', takken.lijnen);
   const tilDak = pasTerrassenAan(zonderMeubels.vPos, zonderMeubels.vVak, id);
-  pasTerrasLijnenEnRompAan(tilDak, lPos, gesplitst.statisch.rPos, gesplitst.statisch.rVak, id);
+  Object.assign(gesplitst.statisch, pasTerrasLijnenEnRompAan(tilDak, lPos, gesplitst.statisch.rPos, gesplitst.statisch.rNor, gesplitst.statisch.rVak, id));
   const lantaarnSplit = splitsLantaarnGlas(
     zonderMeubels.vPos, zonderMeubels.vVak,
     gesplitst.statisch.rPos, gesplitst.statisch.rNor, gesplitst.statisch.rVak,
