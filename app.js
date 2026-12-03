@@ -2100,6 +2100,8 @@ if (OCHTEND) document.body.classList.add('ochtend');
 // (kantoor.js). Aan met data-volbeeld op <html> of ?vol in het adres.
 const VOL = OCHTEND && (document.documentElement.dataset.volbeeld !== undefined || vraag.has('vol'));
 const VOL_DEEL = 0.8, VOL_DIP = 0.58;
+let kantoorGroep = null;
+const SCHERM_STAND = 0.505;     // het moment uit de film dat op het scherm in het kantoor staat: de dame op de oversteek
 if (VOL) document.body.classList.add('vol');
 // De vlucht naar het dakraam, punt voor punt tegen de hoogtekaart gelegd (nergens een dak binnen een meter).
 const VOL_VLUCHT = new THREE.CatmullRomCurve3([[-29.0, 1.5, 17.0], [-27.5, 4.5, 19.5], [-23, 10.5, 22.5], [-14, 13.5, 23], [-5, 13.0, 20.5], [-0.2, 11.2, 15.8], [0.6, 9.6, 12.1]].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
@@ -2406,7 +2408,10 @@ function quadBezier(p0, p1, p2, t, uit) {
 function berekenScrollU() {
   // ?u=0.45 zet het verhaal vast op één punt (voor afdrukken van een tussenstand).
   if (vraag.has('u')) return Math.max(0, Math.min(1, getal('u', 0)));
-  const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+  // De film loopt over het scrollspoor; wat eronder staat (de gewone pagina na de film) telt niet mee.
+  const spoor = document.getElementById('dag-spoor');
+  const eind = spoor ? spoor.offsetTop + spoor.offsetHeight : document.documentElement.scrollHeight;
+  const maxScroll = Math.max(1, eind - window.innerHeight);
   return Math.max(0, Math.min(1, window.scrollY / maxScroll));
 }
 
@@ -2749,7 +2754,7 @@ async function begin() {
     }
   }
 
-  if (VOL) scene.add(bouwKantoor('woordmerk.svg'));
+  if (VOL) { kantoorGroep = bouwKantoor('woordmerk.svg'); scene.add(kantoorGroep); }
   if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); }
 
   // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
@@ -3045,8 +3050,30 @@ async function begin() {
     renderNu();
   };
 
+  // Het scherm op het bureau laat de film zelf zien: de scène met de dame en de Porsche, één keer getekend naar
+  // een eigen beeld zodra de bezoeker bij het kantoor aankomt. Het is het slot van het verhaal: wat je net zag,
+  // is hier gemaakt. (Eén keer, geen lopend beeld: dat zou elk beeld dubbel tekenen.)
+  const schermBeeld = () => {
+    if (!kantoorGroep || kantoorGroep.userData.schermKlaar || scrollU < VOL_DEEL) return;
+    kantoorGroep.userData.schermKlaar = true;
+    const B = 1024, H = 588, doel = new THREE.WebGLRenderTarget(B, H);
+    doel.texture.colorSpace = THREE.SRGBColorSpace; doel.texture.anisotropy = 8;
+    const mats = [lijn.material, pLijnMat].filter(Boolean), oud = mats.map((m) => m.uniforms.uRes.value.clone()), beeldmaat = camera.aspect;
+    camera.aspect = B / H;
+    pasDagScrollToe(SCHERM_STAND, true);
+    camera.updateProjectionMatrix();
+    for (const m of mats) { m.uniforms.uRes.value.set(B, H); m.uniforms.uPx.value = camera.projectionMatrix.elements[5] * H * 0.5; }
+    kantoorGroep.visible = false;
+    renderer.setRenderTarget(doel); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
+    kantoorGroep.visible = true;
+    mats.forEach((m, i) => m.uniforms.uRes.value.copy(oud[i]));
+    camera.aspect = beeldmaat;
+    pasDagScrollToe(scrollU, true);
+    camera.updateProjectionMatrix();
+    kantoorGroep.userData.zetSchermBeeld(doel.texture);
+  };
   let beelden = 0, vorige = performance.now(), traagste = 0;
-  if (isAfdruk) { renderNu(); return; }
+  if (isAfdruk) { schermBeeld(); renderNu(); return; }
   renderer.setAnimationLoop((nu) => {
     const sec = isAfdruk ? 0 : nu * 0.001;
     LICHT.uTijd.value = sec;
@@ -3064,6 +3091,7 @@ async function begin() {
       parX += (muisX - parX) * 0.06;
       parY += (muisY - parY) * 0.06;
       pasDagScrollToe(scrollU, false);
+      if (VOL) schermBeeld();
     } else {
       if (kleurReis) {
         const t = Math.min(1, (nu - kleurReis.t0) / kleurReis.duur);

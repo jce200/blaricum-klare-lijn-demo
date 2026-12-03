@@ -427,3 +427,39 @@ body.vol .hoofdstuk { min-height: 330svh; }
 @media (max-width: 780px) {
   .vol-blok.regel { left: 20px; right: 20px; width: auto; margin-left: 0; bottom: 72px; font-size: clamp(22px, 6.2vw, 30px); }
 }
+
+/* ---- De verteller: het vertelkader van een strip. Een bleek vlak met een inktrand en een verschoven schaduw,
+   linksboven in beeld, onder het woordmerk. Eén stem, korte regels. */
+.vol-blok.verteller {
+  left: clamp(18px, 3vw, 44px); right: auto; top: clamp(74px, 12vh, 120px); bottom: auto; margin: 0; max-width: min(24rem, 78vw);
+  padding: 0.7em 0.95em 0.8em; background: #dfe0aa; color: #0a1d26; border: 1.5px solid #0a1d26; box-shadow: 4px 4px 0 #0a1d26;
+  font: 400 clamp(17px, 1.5vw, 22px)/1.3 "Fraunces", Georgia, serif; letter-spacing: 0; text-wrap: balance;
+}
+.vol-blok.verteller::before { content: none; }
+.vol-blok.slot h2 { font-size: clamp(30px, 3.9vw, 60px); line-height: 1.08; }
+.vol-blok.slot .vol-link { text-transform: none; letter-spacing: 0.02em; font-size: 16px; }
+@media (max-width: 780px) {
+  .vol-blok.verteller { left: 16px; right: auto; top: 78px; bottom: auto; max-width: 78vw; font-size: 17px; }
+}
+
+/* ---- Na de film: de gewone pagina op papier. Ze schuift over het vaste beeld heen. */
+.na-film { display: none; }
+body.vol .na-film { display: block; position: relative; z-index: 30; background: var(--papier); color: var(--inkt); border-top: 3px solid var(--inkt); }
+.na-binnen { max-width: 70rem; margin: 0 auto; padding: clamp(56px, 10vh, 120px) clamp(20px, 5vw, 64px) clamp(64px, 10vh, 120px); }
+.na-label { margin: 0 0 1.4em; font: 400 12.5px/1 var(--letter); letter-spacing: 0.2em; text-transform: uppercase; }
+.na-film h2 { margin: 0; max-width: 22em; font: 400 clamp(30px, 4vw, 58px)/1.08 "Fraunces", Georgia, serif; letter-spacing: -0.02em; text-wrap: balance; }
+.na-intro { margin: 1.2em 0 0; max-width: 36em; font: 400 clamp(18px, 1.5vw, 22px)/1.5 var(--letter); }
+.na-rij { margin: clamp(40px, 7vh, 80px) 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(24px, 3vw, 48px); }
+.na-rij article { border-top: 1.5px solid var(--inkt); padding-top: 1.2em; display: flex; flex-direction: column; }
+.na-rij h3 { margin: 0 0 0.6em; font: 400 clamp(22px, 2vw, 28px)/1.15 "Fraunces", Georgia, serif; letter-spacing: -0.01em; }
+.na-rij p { margin: 0; font: 400 16.5px/1.5 var(--letter); }
+.na-rij ul { list-style: none; margin: 1.4em 0 0; padding: 0; }
+.na-rij li { display: flex; justify-content: space-between; gap: 1em; padding: 0.55em 0; border-top: 1px solid rgba(20, 17, 15, 0.22); font: 400 16px/1.3 var(--letter); }
+.na-rij li b { font-weight: 400; white-space: nowrap; }
+.na-rij a, .na-klein a { color: inherit; text-underline-offset: 4px; }
+.na-rij article > a { margin-top: 1.2em; font: 400 15px/1.3 var(--letter); }
+.na-klein { margin: 2.2em 0 0; font: 400 14.5px/1.5 var(--letter); color: var(--zacht, #5a554d); }
+.na-contact { margin-top: clamp(56px, 10vh, 110px); padding-top: clamp(32px, 5vh, 56px); border-top: 3px solid var(--inkt); }
+.na-knop { display: inline-block; margin-top: 1.6em; font: 400 14px/1 var(--letter); letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none; color: #f6f2e7; background: var(--inkt); padding: 16px 24px 17px; }
+.na-knop:hover, .na-knop:focus-visible { background: #f3a83c; color: #0a1d26; }
+@media (max-width: 780px) { .na-rij { grid-template-columns: 1fr; } }
