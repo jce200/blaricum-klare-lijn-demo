@@ -338,5 +338,6 @@
   "lijn-pos.bin": 34693416,
   "lijn-n.bin": 11564472,
   "lijn-eig.bin": 17346708
- }
+ },
+ "pak": true
 }
