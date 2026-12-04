@@ -517,11 +517,49 @@ html[data-krant] .voorlader, html[data-volbeeld] .voorlader, body.vol .voorlader
 .voorlader[hidden] { display: none !important; }
 .voorlader.weg { opacity: 0; pointer-events: none; }
 .vl-merk { width: min(250px, 60vw); aspect-ratio: 654 / 70; background: #dfe0aa; -webkit-mask: url("woordmerk-site.svg") center / contain no-repeat; mask: url("woordmerk-site.svg") center / contain no-repeat; }
-.vl-zin { margin: 0; max-width: 17em; font: 400 clamp(24px, 3.2vw, 44px)/1.14 "Fraunces", Georgia, serif; letter-spacing: -0.015em; text-wrap: balance; }
-.vl-lijn { width: min(260px, 60vw); height: 1.5px; background: rgba(223, 224, 170, 0.22); }
-.vl-lijn i { display: block; height: 100%; background: #f3a83c; transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.25s linear; }
-.vl-klein { margin: 0; display: flex; gap: 1.6em; font: 400 12.5px/1 var(--letter); letter-spacing: 0.22em; text-transform: uppercase; }
-.vl-klein b { font-weight: 400; color: #f3a83c; min-width: 3em; text-align: left; }
+.vl-zin { margin: calc(clamp(22px, 4vh, 40px) * -0.55) 0 0; font: 400 11.5px/1 var(--letter); letter-spacing: 0.26em; text-transform: uppercase; opacity: 0.5; }
+/* het dorp als één inktlijn; de lengte die getekend is volgt het laden (app.js zet stroke-dashoffset) */
+.vl-dorp { position: relative; width: min(560px, 82vw); aspect-ratio: 1000 / 150; margin: clamp(6px, 2vh, 18px) 0 0; }
+.vl-dorp > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#vl-pad { fill: none; stroke: #dfe0aa; stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 0.3s linear; }
+.vl-blad { position: absolute; left: 0; top: 94.67%; width: 0; height: 0; transition: left 0.3s linear, top 0.3s linear; }
+.vl-blad svg { position: absolute; left: -7px; top: -34px; width: 14px; height: 38px; overflow: visible; fill: #f3a83c; transform-origin: 50% 80%; animation: vl-dwarrel 2.6s ease-in-out infinite; will-change: transform; }
+@keyframes vl-dwarrel { 0% { transform: translateY(-3px) rotate(38deg); } 50% { transform: translateY(-11px) rotate(72deg); } 100% { transform: translateY(-3px) rotate(38deg); } }
+.vl-klein { margin: 0; display: flex; gap: 1.4em; font: 400 11.5px/1 var(--letter); letter-spacing: 0.22em; text-transform: uppercase; }
+.vl-klein span { opacity: 0.55; }
+.vl-klein b { font-weight: 400; color: #f3a83c; min-width: 3.2em; text-align: left; }
 html[data-krant] .balk-acties, html[data-volbeeld] .balk-acties { display: none; }
 html[data-krant] .melding, html[data-volbeeld] .melding { display: none; }
 body.vol .balk .merk { height: 15px; }
+
+/* "Bespreek een idee" bovenin: geen knop met een kader maar een regel in de schreefletter van de pagina, met een
+   haarlijn eronder die bij aanwijzen oranje wordt. */
+.vol-cta {
+  top: 20px; padding: 0 0 5px; border: 0; background: none; border-bottom: 1px solid rgba(241, 239, 214, 0.7);
+  font: 400 17px/1.2 "Fraunces", Georgia, serif; letter-spacing: 0; text-transform: none; color: #f1efd6;
+  text-shadow: 0 1px 10px rgba(6, 18, 24, 0.75), 0 0 2px rgba(6, 18, 24, 0.5); transition: border-color 0.25s ease, color 0.25s ease;
+}
+.vol-cta::after { content: "→"; display: inline-block; margin-left: 0.5em; transition: transform 0.25s ease; }
+.vol-cta:hover, .vol-cta:focus-visible { background: none; color: #f3a83c; border-bottom-color: #f3a83c; }
+.vol-cta:hover::after, .vol-cta:focus-visible::after { transform: translateX(4px); }
+@media (max-width: 780px) { .vol-cta { top: 16px; padding: 0 0 4px; font-size: 15px; } }
+
+/* De wenk om te scrollen: onder in het beginbeeld, klein, met een lijntje dat naar beneden loopt. Hij komt na de
+   titel op en verdwijnt met de titel bij het eerste scrollen. */
+.wenk { display: none; }
+body.ochtend .wenk { display: block; position: absolute; left: 0; right: 0; bottom: clamp(22px, 5vh, 44px); z-index: 6; opacity: var(--titel, 1); pointer-events: none; }
+.wenk span {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0;
+  font: 400 11px/1 var(--letter); letter-spacing: 0.3em; text-indent: 0.3em; text-transform: uppercase; color: #f1efd6; text-shadow: 0 1px 8px rgba(6, 18, 24, 0.8);
+}
+body.klaar .wenk span { animation: wenk-op 1.4s ease 3.4s forwards; }
+.wenk i { display: block; width: 1px; height: 34px; background: #f1efd6; transform-origin: 50% 0; animation: wenk-lijn 2.4s cubic-bezier(0.6, 0, 0.3, 1) infinite; }
+@keyframes wenk-op { to { opacity: 1; } }
+@keyframes wenk-lijn { 0% { transform: scaleY(0); opacity: 1; } 55% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1) translateY(12px); opacity: 0; } }
+body.afdruk .wenk span { animation: none; opacity: 1; }
+body.afdruk .wenk i { animation: none; }
+body[data-modus="vrij"] .wenk { display: none; }
+/* de vouw van de krant: een dunne lijn halverwege, die vervaagt als de krant de pagina wordt (krant.js) */
+.krant-pagina { position: relative; }
+.krant-pagina.vast { position: fixed; }
+.krant-vouw { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--inkt); opacity: 0; pointer-events: none; }
