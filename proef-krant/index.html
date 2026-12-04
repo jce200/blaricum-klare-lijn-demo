@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schets: de krant</title>
+<style>
+@font-face { font-family: "Futura PT"; font-weight: 300; src: url("../letters/futura-pt-300.woff2") format("woff2"); }
+@font-face { font-family: "Futura PT"; font-weight: 400; src: url("../letters/futura-pt-400.woff2") format("woff2"); }
+@font-face { font-family: "Fraunces"; font-weight: 400; src: url("../letters/fraunces-400.woff2") format("woff2"); }
+@font-face { font-family: "Theodosia"; src: url("../letters/theodosia-condensed.woff2") format("woff2"); }
+:root { --papier: #f6f2e7; --inkt: #14110f; --petrol: #1d4753; --diep: #0d2731; --oranje: #f3a83c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--papier); color: var(--inkt); font: 400 16px/1.45 "Futura PT", sans-serif; }
+body.tafel { background: #4f8480; min-height: 100vh; overflow: hidden; perspective: 1500px; }
+body.tafel .krant { width: 1100px; margin: 0 auto; transform: translate(120px, 150px) rotateX(52deg) rotateZ(-17deg) scale(0.78); transform-origin: 50% 30%; box-shadow: 26px 30px 0 #1d4753; border: 2px solid var(--inkt); }
+body.tafel .schaduw { position: fixed; inset: 0; background: linear-gradient(115deg, rgba(13,39,49,0) 55%, rgba(13,39,49,.55) 56%); pointer-events: none; }
+.krant { background: var(--papier); max-width: 1180px; margin: 0 auto; padding: 34px 56px 70px; }
+.kop { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 3px solid var(--inkt); padding-bottom: 10px; }
+.kop .naam { font: 400 86px/0.9 "Theodosia", "Fraunces", serif; }
+.kop small, .lijn small { font: 400 12px/1 "Futura PT"; letter-spacing: .2em; text-transform: uppercase; }
+.lijn { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--inkt); }
+.blad { display: grid; grid-template-columns: 1fr 2.3fr 1fr; gap: 34px; margin-top: 28px; }
+.kolom h4 { margin: 0 0 8px; font: 400 21px/1.15 "Fraunces", serif; }
+.kolom p { margin: 0 0 20px; font-size: 14.5px; }
+.grijs i { display: block; height: 7px; margin: 0 0 8px; background: #d9d2c2; }
+.grijs i:nth-child(3n) { width: 82%; } .grijs i:nth-child(4n) { width: 64%; }
+.adv { border: 3px solid var(--inkt); padding: 44px 44px 38px; text-align: center; }
+.adv img { height: 26px; filter: invert(1); }
+.adv h1 { margin: 36px 0 0; font: 400 66px/1.02 "Fraunces", serif; letter-spacing: -.02em; }
+.adv p { margin: 26px auto 0; max-width: 25em; font-size: 20px; }
+.adv .bel { display: inline-block; margin-top: 34px; padding: 17px 30px 18px; background: var(--inkt); color: var(--papier); font-size: 14px; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; }
+.adv .adres { margin-top: 22px; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; }
+.klein { margin-top: 34px; border-top: 3px solid var(--inkt); padding-top: 12px; }
+.klein > small { font: 400 12px/1 "Futura PT"; letter-spacing: .2em; text-transform: uppercase; }
+.rij { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin-top: 14px; border: 1px solid var(--inkt); }
+.rij div { padding: 18px 18px 20px; border-right: 1px solid var(--inkt); }
+.rij div:last-child { border-right: 0; }
+.rij b { display: block; font: 400 22px/1.1 "Fraunces", serif; }
+.rij span { display: block; margin-top: 8px; font-size: 14.5px; }
+.rij em { display: block; margin-top: 12px; font-style: normal; font-size: 15px; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<div class="krant">
+  <div class="kop"><small>Blaricum</small><span class="naam">De Ochtend</span><small>8:46</small></div>
+  <div class="lijn"><small>Vrijdag 4 december</small><small>Droog, later zon</small><small>Los nummer: een kop koffie</small></div>
+  <div class="blad">
+    <div class="kolom">
+      <h4>Torenlaan weer open</h4>
+      <div class="grijs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h4 style="margin-top:22px">Bakker begint om vijf uur</h4>
+      <div class="grijs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="adv">
+      <img src="../woordmerk.svg" alt="Monastic">
+      <h1>Digitale ideeën, zorgvuldig gebouwd.</h1>
+      <p>Hier ontwerpt en bouwt Monastic websites, AI-toepassingen en interactieve 3D.</p>
+      <a class="bel" href="mailto:hi@monastic.nl">Bel aan</a>
+      <div class="adres">Meentweg 1-a · Blaricum · hi@monastic.nl</div>
+    </div>
+    <div class="kolom">
+      <h4>Terras Chapeau vroeg vol</h4>
+      <div class="grijs"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h4 style="margin-top:22px">Paard en wagen door het dorp</h4>
+      <div class="grijs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+  <div class="klein">
+    <small>Kleine advertenties</small>
+    <div class="rij">
+      <div><b>Website, vaste prijs</b><span>Compact, bedrijfssite of op maat. Van ontwerp tot lancering.</span><em>vanaf € 1.450</em></div>
+      <div><b>WordPress-check</b><span>Bestaande site laten nakijken: snelheid, veiligheid, onderhoud.</span><em>€ 249</em></div>
+      <div><b>AI-kansenscan</b><span>Wat kan er in jouw bedrijf slimmer? Klein beginnen, kritisch testen.</span><em>€ 495</em></div>
+      <div><b>3D &amp; interactief</b><span>Je pand, je gebied of je product als beeld waar je doorheen kunt.</span><em>op aanvraag</em></div>
+    </div>
+  </div>
+</div>
+<div class="schaduw"></div>
+<script>if (new URLSearchParams(location.search).has('tafel')) document.body.classList.add('tafel');</script>
+</body>
+</html>
