@@ -112,7 +112,6 @@ export function bouwKantoor(woordmerkUrl) {
     doos(b, h, 0.028, 0, 0.17, 0.03, MIDDEN, PETROL, DIEP, 0, g);
     const beeld = new THREE.Mesh(new THREE.PlaneGeometry(b - 0.03, h - 0.03), tex ? new THREE.MeshBasicMaterial({ map: tex, fog: false, toneMapped: false }) : vul(DIEP));
     beeld.position.set(0, 0.17 + h / 2, 0.046); g.add(beeld);
-    g.userData.beeld = beeld;
     return g;
   };
   // Wat er op het grote scherm staat: het woordmerk op inkt, met eronder een paar regels "werk".
@@ -132,9 +131,7 @@ export function bouwKantoor(woordmerkUrl) {
   };
   tekenScherm(null);
   if (woordmerkUrl) { const im = new Image(); im.onload = () => tekenScherm(im); im.src = woordmerkUrl; }
-  const groot = scherm(TX - 0.15, TZ - 0.2, 0.08, 0.78, 0.46, tex);
-  // app.js zet hier een beeld uit de film op: het slot van het verhaal is dat het hier gemaakt is.
-  groep.userData.zetSchermBeeld = (beeld) => { groot.userData.beeld.material = new THREE.MeshBasicMaterial({ map: beeld, fog: false, toneMapped: false }); };
+  scherm(TX - 0.15, TZ - 0.2, 0.08, 0.78, 0.46, tex);
   // het tweede scherm: regels code als gekleurde streepjes
   const doek2 = document.createElement('canvas'); doek2.width = 512; doek2.height = 640;
   { const g = doek2.getContext('2d'); g.fillStyle = '#0d2731'; g.fillRect(0, 0, 512, 640);
@@ -147,9 +144,9 @@ export function bouwKantoor(woordmerkUrl) {
   doos(0.3, 0.012, 0.21, TX - 0.85, 0.765, TZ + 0.08, WIT, BLEEK, ZACHT, 0.25);
   doos(0.012, 0.012, 0.15, TX - 0.8, 0.777, TZ + 0.1, ORANJE, ORANJE, ORANJE, 0.9);                    // potlood
   rol(0.05, 0.035, 0.008, TX + 0.42, 0.765, TZ + 0.22, WIT); rol(0.03, 0.022, 0.045, TX + 0.42, 0.773, TZ + 0.22, ORANJE);
-  rol(0.075, 0.085, 0.02, TX + 1.03, 0.765, TZ - 0.22, PETROL);       // de lamp staat rechts, uit de tekst van het slotbeeld
-  { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.5, 6), vul(PETROL)); arm.position.set(TX + 1.10, 1.0, TZ - 0.2); arm.rotation.z = -0.3; groep.add(rand(arm, 40));
-    const kap = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.13, 16, 1, true), vul(ORANJE, true)); kap.position.set(TX + 1.22, 1.22, TZ - 0.18); kap.rotation.z = -0.5; groep.add(rand(kap, 30)); }
+  rol(0.075, 0.085, 0.02, TX - 1.12, 0.765, TZ - 0.22, PETROL);
+  { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.5, 6), vul(PETROL)); arm.position.set(TX - 1.05, 1.0, TZ - 0.2); arm.rotation.z = -0.3; groep.add(rand(arm, 40));
+    const kap = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.13, 16, 1, true), vul(ORANJE, true)); kap.position.set(TX - 0.93, 1.22, TZ - 0.18); kap.rotation.z = -0.5; groep.add(rand(kap, 30)); }
   // de bureaustoel: zitting, rug, zuil en een kruisvoet
   { const sx = TX - 0.1, sz = TZ + 0.85;
     doos(0.46, 0.07, 0.44, sx, 0.44, sz, MIDDEN, MIDDEN, PETROL, 0.3);
@@ -210,9 +207,8 @@ export function bouwKantoor(woordmerkUrl) {
 // De camera binnen, in de maten van de ruimte (zonder KANTOOR_PLEK): t loopt van 0 (net door het dakraam) tot 1.
 const BINNEN = [
   { t: 0.0, oog: [-0.9, 2.35, 1.05], doel: [0.9, 0.95, -1.5], hoek: 46 },
-  { t: 0.5, oog: [-1.1, 1.6, 0.35], doel: [0.7, 1.08, -1.8], hoek: 40 },
-  // het slot: de camera komt voor het bureau uit, met het grote scherm rechts in beeld (links staat de tekst)
-  { t: 1.0, oog: [-0.15, 1.36, 0.0], doel: [0.5, 1.1, -1.95], hoek: 34 },
+  { t: 0.45, oog: [-2.2, 1.75, 0.75], doel: [0.6, 0.95, -1.5], hoek: 42 },
+  { t: 1.0, oog: [-1.55, 1.35, 0.15], doel: [-0.15, 1.0, -1.75], hoek: 38 },
 ];
 const va = new THREE.Vector3(), vb = new THREE.Vector3();
 export function kantoorCamera(t, oog, doel) {

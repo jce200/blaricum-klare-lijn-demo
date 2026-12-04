@@ -2098,29 +2098,9 @@ if (OCHTEND) document.body.classList.add('ochtend');
 // Het ochtendverhaal zelf beslaat het eerste deel van het scrollen (VOL_DEEL); daarna stijgt de camera op, vliegt
 // over de daken naar het dakraam van het pand aan de Meentweg, het beeld dipt naar inkt en gaat binnen verder
 // (kantoor.js). Aan met data-volbeeld op <html> of ?vol in het adres.
-// ---- De proef "krant" (de eigenaar, 4 december: "bouw het als proef naast de huidige versie"). Drie vormen van
-// tekst over de film zijn afgekeurd; in deze proef zegt de film niets. Na de dame op de oversteek waait één blad
-// verder dan de rest; de camera volgt het langs het terras van Chapeau tot het op een krant op een terrastafel
-// landt (het eerste idee van de eigenaar voor deze stijl), zakt recht boven die krant, en de krant wordt de
-// pagina: een advertentie van Monastic en kleine advertenties met wat het kost. Aan met data-krant op <html> of
-// ?krant. Geen vertelkaders, geen vlucht over de daken, geen kantoor.
-const KRANT = OCHTEND && (document.documentElement.dataset.krant !== undefined || vraag.has('krant'));
-const KRANT_MIDDEN = new THREE.Vector3(-35.39, 0.792, 26.2);        // het blad van een tafel op het terras (top op 78,5 cm)
-const KRANT_BOVEN = new THREE.Vector3(-0.53, 0, -0.848).normalize(); // de bovenkant van de pagina wijst naar het noordwesten
-const KRANT_B = 0.40, KRANT_H = 0.56;                               // de krant: 40 bij 56 cm
-// Het pad van het blad: van de weg achter de Porsche omhoog, links langs de dame, over de stoep (een halve meter
-// van de lantaarn), over de heg van 1,20 m en neer op de krant.
-const BLAD_PAD = new THREE.CatmullRomCurve3([[-32.6, 0.5, 41.6], [-32.5, 1.3, 39.5], [-32.7, 1.8, 37.2], [-33.0, 2.3, 33.5], [-33.2, 2.2, 30.0],
-  [-34.2, 1.9, 27.8], [-34.95, 1.25, 26.8], [-35.18, 0.80, 26.33]].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
-const BLAD_VAN = 0.60, BLAD_TOT = 0.90, KRANT_ZAK = 0.885, KRANT_PAGINA = 0.955;
-const bladDeel = (u) => { const t = Math.max(0, Math.min(1, (u - BLAD_VAN) / (BLAD_TOT - BLAD_VAN))); return 1 - Math.pow(1 - t, 1.6); };   // het landt uitlopend
-const krantA = new THREE.Vector3(), krantB = new THREE.Vector3(), krantC = new THREE.Vector3();
-const VOL = !KRANT && OCHTEND && (document.documentElement.dataset.volbeeld !== undefined || vraag.has('vol'));
+const VOL = OCHTEND && (document.documentElement.dataset.volbeeld !== undefined || vraag.has('vol'));
 const VOL_DEEL = 0.8, VOL_DIP = 0.58;
-let kantoorGroep = null;
-const SCHERM_STAND = 0.505;     // het moment uit de film dat op het scherm in het kantoor staat: de dame op de oversteek
-if (VOL || KRANT) document.body.classList.add('vol');
-if (KRANT) document.body.classList.add('krant');
+if (VOL) document.body.classList.add('vol');
 // De vlucht naar het dakraam, punt voor punt tegen de hoogtekaart gelegd (nergens een dak binnen een meter).
 const VOL_VLUCHT = new THREE.CatmullRomCurve3([[-29.0, 1.5, 17.0], [-27.5, 4.5, 19.5], [-23, 10.5, 22.5], [-14, 13.5, 23], [-5, 13.0, 20.5], [-0.2, 11.2, 15.8], [0.6, 9.6, 12.1]].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
 const VOL_RAAM = new THREE.Vector3(0.3, 8.4, 10.75), VOL_STRAAT = new THREE.Vector3(-28.6, 1.3, 5.0);
@@ -2218,107 +2198,11 @@ function ochtendCamera(u, oog, doel) {
     doel.set(doel.x + (dx - doel.x) * volg, doel.y + (0.8 - doel.y) * volg, doel.z + (dz - doel.z) * volg);
     hoek += (38 - hoek) * volg;
   }
-  let rol = (a.rol + (b.rol - a.rol) * zacht) * Math.PI / 180;
-  if (KRANT && u > 0.65) {
-    // Achter het blad aan: 2,4 m erachter en een halve meter erboven, kijkend naar waar het heen gaat.
-    const mee = smooth01((u - 0.655) / 0.07), deel = bladDeel(u);
-    BLAD_PAD.getPointAt(deel, krantA); BLAD_PAD.getTangentAt(Math.min(0.97, deel), krantB); krantB.setY(0).normalize();
-    krantC.set(krantA.x - krantB.x * 2.4 - krantB.z * 0.3, krantA.y + 0.55, krantA.z - krantB.z * 2.4 + krantB.x * 0.3);
-    oog.lerp(krantC, mee);
-    krantC.set(krantA.x + krantB.x * 0.6, krantA.y - 0.05, krantA.z + krantB.z * 0.6);
-    doel.lerp(krantC, mee);
-    hoek += (36 - hoek) * mee; rol *= 1 - mee;
-    // Het slot: recht boven de krant, zo hoog dat de pagina het beeld in de breedte vult; op een liggend scherm
-    // is dat de bovenste helft van de pagina (de kop en de advertentie), op een staand scherm de hele krant.
-    const zak = smooth01((u - KRANT_ZAK) / 0.065);
-    if (zak > 0) {
-      const eindHoek = 30, echt = hoekVoorScherm(eindHoek) * Math.PI / 360, breed = KRANT_B / 0.93;
-      const hoog = breed / (2 * Math.tan(echt) * camera.aspect), zicht = breed / camera.aspect;
-      const schuif = Math.max(0, (KRANT_H - zicht) / 2 - 0.006);
-      krantC.copy(KRANT_MIDDEN).addScaledVector(KRANT_BOVEN, schuif);
-      doel.lerp(krantC, zak);
-      krantC.y += hoog; oog.lerp(krantC, zak);
-      ochtendOp.lerp(KRANT_BOVEN, zak).normalize();
-      hoek += (eindHoek - hoek) * zak;
-    }
-  }
-  return { hoek, rol };
-}
-// De krant op de terrastafel en het ene blad dat erop landt (proef "krant"). De krant is een vlak met een getekende
-// pagina: dezelfde opmaak als de pagina in index.html waar hij in overgaat, in de inkt en het papier van de plaat.
-function bouwKrant() {
-  const groep = new THREE.Group();
-  const doek = document.createElement('canvas'); doek.width = 1400; doek.height = 1960;
-  const tex = new THREE.CanvasTexture(doek); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
-  const INKT = '#0a1d26', PAPIER = '#e9eab8', GRIJS = '#b9c59f';
-  const teken = (merk) => {
-    const g = doek.getContext('2d'), F = '"Fraunces", Georgia, serif', S = '"Futura PT", "Jost", sans-serif';
-    g.fillStyle = PAPIER; g.fillRect(0, 0, 1400, 1960); g.fillStyle = INKT; g.textBaseline = 'alphabetic';
-    const klein = (t, x, y, lijn, maat = 19) => { g.font = `400 ${maat}px ${S}`; g.textAlign = lijn; try { g.letterSpacing = '4px'; } catch (e) { /* oudere browsers */ } g.fillText(t.toUpperCase(), x, y); try { g.letterSpacing = '0px'; } catch (e) { /* idem */ } };
-    g.textAlign = 'center'; g.font = '400 150px "theodosia-condensed", ' + F; g.fillText('De Ochtend', 700, 158);
-    klein('Blaricum', 70, 150, 'left'); klein('8:46', 1330, 150, 'right');
-    g.fillRect(70, 190, 1260, 5); klein('Ochtendeditie', 700, 228, 'center', 17); klein('Meentweg 1-a', 1330, 228, 'right', 17); klein('Blaricum', 70, 228, 'left', 17); g.fillRect(70, 246, 1260, 2);
-    const kolom = (x, y, kop, regels) => {
-      g.textAlign = 'left'; g.font = '400 34px ' + F; g.fillStyle = INKT;
-      let yy = y; for (const deel of kop) { g.fillText(deel, x, yy); yy += 40; }
-      g.fillStyle = GRIJS; for (let i = 0; i < regels; i++) g.fillRect(x, yy - 14 + i * 22, 280 * (i % 4 === 3 ? 0.64 : i % 3 === 2 ? 0.82 : 1), 10);
-      g.fillStyle = INKT; return yy + regels * 22 + 44;
-    };
-    let y = kolom(70, 322, ['Voorrang verleend', 'op de Torenlaan'], 9); y = kolom(70, y, ['Bakker begint', 'om vijf uur'], 14); kolom(70, y, ['Markt op het plein'], 9);
-    y = kolom(1050, 322, ['Eerste blad', 'op het terras'], 8); y = kolom(1050, y, ['Paard en wagen', 'door het dorp'], 15); kolom(1050, y, ['Hei in de ochtend'], 9);
-    // de advertentie
-    g.lineWidth = 5; g.strokeStyle = INKT; g.strokeRect(392.5, 292.5, 615, 880);
-    if (merk) { const b = 330, h = b * (merk.height / merk.width); g.drawImage(merk, 700 - b / 2, 372 - h / 2, b, h); }
-    g.textAlign = 'center'; g.font = '400 92px ' + F;
-    ['Digitale', 'ideeën,', 'zorgvuldig', 'gebouwd.'].forEach((regel, i) => g.fillText(regel, 700, 520 + i * 96));
-    g.font = '400 27px ' + S; g.fillText('Hier ontwerpt en bouwt Monastic websites,', 700, 895); g.fillText('AI-toepassingen en interactieve 3D.', 700, 932);
-    g.fillRect(596, 982, 208, 72); g.fillStyle = PAPIER; klein('Bel aan', 702, 1026, 'center', 20); g.fillStyle = INKT;
-    klein('Meentweg 1-a · Blaricum · monastic.nl', 700, 1118, 'center', 16);
-    // kleine advertenties
-    g.fillRect(70, 1230, 1260, 5); klein('Kleine advertenties', 70, 1272, 'left', 17);
-    g.lineWidth = 2; g.strokeRect(71, 1296, 1258, 250);
-    [['Website,', 'vaste prijs', 'vanaf € 1.450'], ['WordPress-', 'check', '€ 249'], ['AI-', 'kansenscan', '€ 495'], ['3D &', 'interactief', 'op aanvraag']].forEach(([k1, k2, prijs], i) => {
-      const x = 71 + i * 314.5; if (i) g.fillRect(x, 1296, 2, 250);
-      g.textAlign = 'left'; g.font = '400 36px ' + F; g.fillText(k1, x + 24, 1350); g.fillText(k2, x + 24, 1392);
-      g.fillStyle = GRIJS; for (let k = 0; k < 3; k++) g.fillRect(x + 24, 1418 + k * 20, 250 * (k === 2 ? 0.6 : 1), 9); g.fillStyle = INKT;
-      g.font = '400 25px ' + S; g.fillText(prijs, x + 24, 1516);
-    });
-    g.fillStyle = GRIJS; for (let k = 0; k < 4; k++) for (let i = 0; i < 12; i++) g.fillRect(70 + k * 320, 1610 + i * 24, 290 * (i % 4 === 3 ? 0.6 : 1), 10);
-    tex.needsUpdate = true;
-  };
-  teken(null);
-  // het woordmerk is wit getekend: in inkt overzetten, en opnieuw tekenen zodra de letters er zijn
-  const im = new Image();
-  im.onload = () => {
-    const m = document.createElement('canvas'); m.width = 800; m.height = Math.round(800 * (im.naturalHeight || 60) / (im.naturalWidth || 400));
-    const mg = m.getContext('2d'); mg.drawImage(im, 0, 0, m.width, m.height); mg.globalCompositeOperation = 'source-in'; mg.fillStyle = INKT; mg.fillRect(0, 0, m.width, m.height);
-    teken(m);
-    if (document.fonts) Promise.all(['150px "theodosia-condensed"', '92px "Fraunces"', '27px "Futura PT"'].map((f) => document.fonts.load(f))).then(() => teken(m)).catch(() => {});
-  };
-  im.src = 'woordmerk.svg';
-  const rechts = new THREE.Vector3(-KRANT_BOVEN.z, 0, KRANT_BOVEN.x), hoek = (sx, sy) => KRANT_MIDDEN.clone().addScaledVector(rechts, sx * KRANT_B / 2).addScaledVector(KRANT_BOVEN, sy * KRANT_H / 2);
-  const p = [hoek(-1, -1), hoek(1, -1), hoek(1, 1), hoek(-1, 1)];
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([p[0], p[1], p[2], p[0], p[2], p[3]].flatMap((v) => [v.x, v.y + 0.004, v.z])), 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]), 2));
-  groep.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, fog: false, toneMapped: false })));
-  groep.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([...p, p[0]].map((v) => v.clone().setY(v.y + 0.005))), new THREE.LineBasicMaterial({ color: 0x0a1d26, fog: false, toneMapped: false })));
-  // het blad
-  const vorm = new THREE.Shape();
-  vorm.moveTo(0, -0.07); vorm.quadraticCurveTo(0.055, -0.02, 0, 0.08); vorm.quadraticCurveTo(-0.055, -0.02, 0, -0.07);
-  const blad = new THREE.Mesh(new THREE.ShapeGeometry(vorm, 6), new THREE.MeshBasicMaterial({ color: 0xf3a83c, side: THREE.DoubleSide, fog: false, toneMapped: false }));
-  blad.scale.setScalar(1.15); groep.add(blad);
-  return { groep, zet(u, sec) {
-    const deel = bladDeel(u), los = u > BLAD_VAN && deel < 1 ? Math.min(1, (1 - deel) * 9) : 0;      // het dwarrelen dooft uit bij de landing
-    BLAD_PAD.getPointAt(deel, blad.position);
-    if (u <= BLAD_VAN) blad.position.y = 0.11; else blad.position.y += 0.012 + los * 0.12 * Math.sin(u * 95 + sec * 1.3);
-    // in rust ligt het plat (de draaiing om de steel is dan de z-as); in de lucht tuimelt het
-    blad.rotation.set(-Math.PI / 2 + los * Math.sin(u * 140 + sec * 2.1) * 1.2, los * Math.sin(u * 26) * 1.4, 0.9 + los * Math.cos(u * 110 + sec * 1.7) * 1.0);
-  } };
+  return { hoek, rol: (a.rol + (b.rol - a.rol) * zacht) * Math.PI / 180 };
 }
 // Blaadjes op de Torenlaan: ze liggen op de weg, vliegen op als de auto erlangs is en dwarrelen terug. Elk blad
 // heeft een vaste plek langs de route; `uOp` is de scrollstand waarop de auto daar passeert.
-let blaadjes = null, krant = null;
+let blaadjes = null;
 function bouwBlaadjes() {
   const N = 46, groep = new THREE.Group(), lijst = [];
   const vorm = new THREE.Shape();
@@ -2522,10 +2406,7 @@ function quadBezier(p0, p1, p2, t, uit) {
 function berekenScrollU() {
   // ?u=0.45 zet het verhaal vast op één punt (voor afdrukken van een tussenstand).
   if (vraag.has('u')) return Math.max(0, Math.min(1, getal('u', 0)));
-  // De film loopt over het scrollspoor; wat eronder staat (de gewone pagina na de film) telt niet mee.
-  const spoor = document.getElementById('dag-spoor');
-  const eind = spoor ? spoor.offsetTop + spoor.offsetHeight : document.documentElement.scrollHeight;
-  const maxScroll = Math.max(1, eind - window.innerHeight);
+  const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
   return Math.max(0, Math.min(1, window.scrollY / maxScroll));
 }
 
@@ -2655,7 +2536,6 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
       porsche.zetMotorLicht(0);
       porsche.zetVrij(tmpOog, tmpDoel, deel * OCHTEND_METERS, rem);
       if (blaadjes) blaadjes.zet(u);
-      if (krant) krant.zet(u, LICHT.uTijd.value);
       for (const stap of stapFiguren) stap(u);
     } else {
       porsche.zetIntroStand(pT);
@@ -2869,9 +2749,8 @@ async function begin() {
     }
   }
 
-  if (VOL) { kantoorGroep = bouwKantoor('woordmerk.svg'); scene.add(kantoorGroep); }
+  if (VOL) scene.add(bouwKantoor('woordmerk.svg'));
   if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); }
-  if (KRANT) { krant = bouwKrant(); scene.add(krant.groep); }
 
   // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
   try { HK.data = await laad('hoogte.bin', Uint8Array); } catch (fout) { console.warn('Geen hoogtekaart: de camera wordt niet tegengehouden.'); }
@@ -3127,8 +3006,7 @@ async function begin() {
   const minuutEl = document.getElementById('minuut'), uurEl = document.getElementById('uurcijfer');
   if (minuutEl && !isAfdruk) {
     let minuten = 8 * 60 + 45;
-    const krantTijd = document.getElementById('krant-tijd');
-    const tik = () => { minuten++; minuutEl.textContent = String(minuten % 60).padStart(2, '0'); if (uurEl) uurEl.textContent = String(Math.floor(minuten / 60) % 24); if (krantTijd) krantTijd.textContent = (Math.floor(minuten / 60) % 24) + ':' + String(minuten % 60).padStart(2, '0'); };
+    const tik = () => { minuten++; minuutEl.textContent = String(minuten % 60).padStart(2, '0'); if (uurEl) uurEl.textContent = String(Math.floor(minuten / 60) % 24); };
     setTimeout(() => { tik(); setInterval(tik, 60000); }, 2000 + 2400);
   }
   // De titel staat in Theodosia Condensed (Adobe Fonts, via de insluitcode in index.html). Die letter is een
@@ -3167,47 +3045,8 @@ async function begin() {
     renderNu();
   };
 
-  // Het scherm op het bureau laat de film zelf zien: de scène met de dame en de Porsche, één keer getekend naar
-  // een eigen beeld zodra de bezoeker bij het kantoor aankomt. Het is het slot van het verhaal: wat je net zag,
-  // is hier gemaakt. (Eén keer, geen lopend beeld: dat zou elk beeld dubbel tekenen.)
-  const schermBeeld = () => {
-    if (!kantoorGroep || kantoorGroep.userData.schermKlaar || scrollU < VOL_DEEL) return;
-    kantoorGroep.userData.schermKlaar = true;
-    const B = 1024, H = 588, doel = new THREE.WebGLRenderTarget(B, H);
-    doel.texture.colorSpace = THREE.SRGBColorSpace; doel.texture.anisotropy = 8;
-    const mats = [lijn.material, pLijnMat].filter(Boolean), oud = mats.map((m) => m.uniforms.uRes.value.clone()), beeldmaat = camera.aspect;
-    camera.aspect = B / H;
-    pasDagScrollToe(SCHERM_STAND, true);
-    camera.updateProjectionMatrix();
-    for (const m of mats) { m.uniforms.uRes.value.set(B, H); m.uniforms.uPx.value = camera.projectionMatrix.elements[5] * H * 0.5; }
-    kantoorGroep.visible = false;
-    renderer.setRenderTarget(doel); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null);
-    kantoorGroep.visible = true;
-    mats.forEach((m, i) => m.uniforms.uRes.value.copy(oud[i]));
-    camera.aspect = beeldmaat;
-    pasDagScrollToe(scrollU, true);
-    camera.updateProjectionMatrix();
-    kantoorGroep.userData.zetSchermBeeld(doel.texture);
-  };
-  // De krantenpagina (proef "krant"): zolang de film loopt staat ze vast boven in beeld en komt ze op uit de
-  // getekende krant; is de film uit, dan ligt ze gewoon in de pagina en scrolt de bezoeker verder. De plek in de
-  // pagina (krant-plek) houdt haar hoogte vast, zodat de lengte van het scrollen niet verspringt.
-  const krantPlek = document.getElementById('krant-plek'), krantPagina = document.getElementById('krant-pagina');
-  const pasKrantPagina = () => {
-    if (!krantPlek || !krantPagina) return;
-    const h = krantPagina.offsetHeight; if (krantPlek._h !== h) { krantPlek._h = h; krantPlek.style.minHeight = h + 'px'; }
-    const vast = window.scrollY < krantPlek.offsetTop - 0.5 || vraag.has('u');
-    const zicht = vast ? smooth01((scrollU - KRANT_PAGINA) / 0.04) : 1;
-    // het woordmerk en de knop bovenin wijken zodra de camera boven de krant zakt: de krant heeft haar eigen kop
-    const kop = vast ? 1 - smooth01((scrollU - KRANT_ZAK) / 0.05) : 0;
-    if (krantPlek._kop !== kop) { krantPlek._kop = kop; for (const el of document.querySelectorAll('.balk, .vol-cta')) { el.style.opacity = kop.toFixed(3); el.style.pointerEvents = kop > 0.5 ? '' : 'none'; } }
-    if (krantPagina._vast !== vast) { krantPagina._vast = vast; krantPagina.classList.toggle('vast', vast); }
-    if (krantPagina._z !== zicht) { krantPagina._z = zicht; krantPagina.style.opacity = zicht.toFixed(3); krantPagina.style.visibility = zicht > 0.004 ? 'visible' : 'hidden'; krantPagina.style.pointerEvents = zicht > 0.9 ? 'auto' : 'none'; }
-  };
-  const datumEl = document.getElementById('krant-datum');
-  if (datumEl) datumEl.textContent = new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
   let beelden = 0, vorige = performance.now(), traagste = 0;
-  if (isAfdruk) { schermBeeld(); if (KRANT) pasKrantPagina(); renderNu(); return; }
+  if (isAfdruk) { renderNu(); return; }
   renderer.setAnimationLoop((nu) => {
     const sec = isAfdruk ? 0 : nu * 0.001;
     LICHT.uTijd.value = sec;
@@ -3225,8 +3064,6 @@ async function begin() {
       parX += (muisX - parX) * 0.06;
       parY += (muisY - parY) * 0.06;
       pasDagScrollToe(scrollU, false);
-      if (VOL) schermBeeld();
-      if (KRANT) pasKrantPagina();
     } else {
       if (kleurReis) {
         const t = Math.min(1, (nu - kleurReis.t0) / kleurReis.duur);

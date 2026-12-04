@@ -427,3 +427,101 @@ body.vol .hoofdstuk { min-height: 330svh; }
 @media (max-width: 780px) {
   .vol-blok.regel { left: 20px; right: 20px; width: auto; margin-left: 0; bottom: 72px; font-size: clamp(22px, 6.2vw, 30px); }
 }
+
+/* ---- De verteller: het vertelkader van een strip. Een bleek vlak met een inktrand en een verschoven schaduw,
+   linksboven in beeld, onder het woordmerk. Eén stem, korte regels. */
+.vol-blok.verteller {
+  left: clamp(18px, 3vw, 44px); right: auto; top: clamp(74px, 12vh, 120px); bottom: auto; margin: 0; max-width: min(24rem, 78vw);
+  padding: 0.7em 0.95em 0.8em; background: #dfe0aa; color: #0a1d26; border: 1.5px solid #0a1d26; box-shadow: 4px 4px 0 #0a1d26;
+  font: 400 clamp(17px, 1.5vw, 22px)/1.3 "Fraunces", Georgia, serif; letter-spacing: 0; text-wrap: balance;
+}
+.vol-blok.verteller::before { content: none; }
+.vol-blok.slot h2 { font-size: clamp(30px, 3.9vw, 60px); line-height: 1.08; }
+.vol-blok.slot .vol-link { text-transform: none; letter-spacing: 0.02em; font-size: 16px; }
+@media (max-width: 780px) {
+  .vol-blok.verteller { left: 16px; right: auto; top: 78px; bottom: auto; max-width: 78vw; font-size: 17px; }
+}
+
+/* ---- Na de film: de gewone pagina op papier. Ze schuift over het vaste beeld heen. */
+.na-film { display: none; }
+body.vol .na-film { display: block; position: relative; z-index: 30; background: var(--papier); color: var(--inkt); border-top: 3px solid var(--inkt); }
+.na-binnen { max-width: 70rem; margin: 0 auto; padding: clamp(56px, 10vh, 120px) clamp(20px, 5vw, 64px) clamp(64px, 10vh, 120px); }
+.na-label { margin: 0 0 1.4em; font: 400 12.5px/1 var(--letter); letter-spacing: 0.2em; text-transform: uppercase; }
+.na-film h2 { margin: 0; max-width: 22em; font: 400 clamp(30px, 4vw, 58px)/1.08 "Fraunces", Georgia, serif; letter-spacing: -0.02em; text-wrap: balance; }
+.na-intro { margin: 1.2em 0 0; max-width: 36em; font: 400 clamp(18px, 1.5vw, 22px)/1.5 var(--letter); }
+.na-rij { margin: clamp(40px, 7vh, 80px) 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(24px, 3vw, 48px); }
+.na-rij article { border-top: 1.5px solid var(--inkt); padding-top: 1.2em; display: flex; flex-direction: column; }
+.na-rij h3 { margin: 0 0 0.6em; font: 400 clamp(22px, 2vw, 28px)/1.15 "Fraunces", Georgia, serif; letter-spacing: -0.01em; }
+.na-rij p { margin: 0; font: 400 16.5px/1.5 var(--letter); }
+.na-rij ul { list-style: none; margin: 1.4em 0 0; padding: 0; }
+.na-rij li { display: flex; justify-content: space-between; gap: 1em; padding: 0.55em 0; border-top: 1px solid rgba(20, 17, 15, 0.22); font: 400 16px/1.3 var(--letter); }
+.na-rij li b { font-weight: 400; white-space: nowrap; }
+.na-rij a, .na-klein a { color: inherit; text-underline-offset: 4px; }
+.na-rij article > a { margin-top: 1.2em; font: 400 15px/1.3 var(--letter); }
+.na-klein { margin: 2.2em 0 0; font: 400 14.5px/1.5 var(--letter); color: var(--zacht, #5a554d); }
+.na-contact { margin-top: clamp(56px, 10vh, 110px); padding-top: clamp(32px, 5vh, 56px); border-top: 3px solid var(--inkt); }
+.na-knop { display: inline-block; margin-top: 1.6em; font: 400 14px/1 var(--letter); letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none; color: #f6f2e7; background: var(--inkt); padding: 16px 24px 17px; }
+.na-knop:hover, .na-knop:focus-visible { background: #f3a83c; color: #0a1d26; }
+@media (max-width: 780px) { .na-rij { grid-template-columns: 1fr; } }
+
+/* ---- Proef "krant": de film zonder tekst, en de krant waar hij op eindigt als pagina. */
+.krant-plek { display: none; }
+body.krant .vol-blok, body.krant .vol-voet, body.krant .na-film { display: none; }
+body.krant .krant-plek { display: block; position: relative; z-index: 30; margin-top: -100svh; }
+.krant-pagina { background: var(--papier); color: var(--inkt); min-height: 100svh; width: 100%; opacity: 0; visibility: hidden; transform-origin: 0 0; will-change: transform; }
+.krant-pagina.vast { position: fixed; top: 0; left: 0; right: 0; }
+.krant-binnen { max-width: 1180px; margin: 0 auto; padding: clamp(18px, 4.6vh, 34px) clamp(18px, 4.4vw, 56px) 70px; }
+.krant-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 3px solid var(--inkt); padding-bottom: 10px; }
+.krant-naam { font: 400 clamp(46px, 6.8vw, 86px)/0.9 "theodosia-condensed", "Fraunces", serif; white-space: nowrap; }
+.krant-kop small, .krant-lijn small, .krant-klein > small { font: 400 12px/1 var(--letter); letter-spacing: 0.2em; text-transform: uppercase; }
+.krant-lijn { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--inkt); }
+.krant-blad { display: grid; grid-template-columns: 1fr 2.3fr 1fr; gap: clamp(18px, 2.6vw, 34px); margin-top: 28px; }
+.krant-kolom h4 { margin: 0 0 8px; font: 400 21px/1.15 "Fraunces", Georgia, serif; }
+.krant-kolom h4 + .krant-grijs { margin-bottom: 22px; }
+.krant-grijs i { display: block; height: 7px; margin: 0 0 8px; background: var(--krant-grijs, #d9d2c2); }
+.krant-grijs i:nth-child(3n) { width: 82%; } .krant-grijs i:nth-child(4n) { width: 64%; }
+.krant-adv { position: relative; border: 3px solid var(--inkt); padding: clamp(26px, 3.4vw, 44px) clamp(18px, 3.4vw, 44px) clamp(24px, 3vw, 38px); text-align: center; }
+.krant-merk { height: clamp(18px, 2vw, 26px); background: var(--inkt); -webkit-mask: url("woordmerk-site.svg") center / contain no-repeat; mask: url("woordmerk-site.svg") center / contain no-repeat; }
+/* het blad dat in de film landt: het ligt op de rand van de advertentie en blijft daar (maat en draaiing: krant.js) */
+.krant-blad-dom { position: absolute; right: 0; top: 38%; width: 40px; height: 108px; overflow: visible; pointer-events: none; }
+.krant-adv h1 { margin: clamp(22px, 2.8vw, 36px) 0 0; font: 400 clamp(38px, 5.2vw, 66px)/1.02 "Fraunces", Georgia, serif; letter-spacing: -0.02em; text-wrap: balance; }
+.krant-adv p { margin: 26px auto 0; max-width: 25em; font: 400 clamp(17px, 1.6vw, 20px)/1.45 var(--letter); }
+.krant-bel { display: inline-block; margin-top: 34px; padding: 17px 30px 18px; background: var(--inkt); color: var(--papier); font: 400 14px/1 var(--letter); letter-spacing: 0.16em; text-transform: uppercase; text-decoration: none; }
+.krant-bel:hover, .krant-bel:focus-visible { background: #f3a83c; color: #0a1d26; }
+.krant-adres { margin-top: 22px; font: 400 12.5px/1.5 var(--letter); letter-spacing: 0.16em; text-transform: uppercase; }
+.krant-klein { margin-top: 34px; border-top: 3px solid var(--inkt); padding-top: 12px; }
+.krant-rij { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; border: 1px solid var(--inkt); }
+.krant-rij div { padding: 18px 18px 20px; border-right: 1px solid var(--inkt); display: flex; flex-direction: column; }
+.krant-rij div:last-child { border-right: 0; }
+.krant-rij b { font: 400 22px/1.1 "Fraunces", Georgia, serif; }
+.krant-rij span { margin-top: 8px; font: 400 14.5px/1.45 var(--letter); }
+.krant-rij em { margin-top: 12px; font: 400 15px/1.3 var(--letter); font-style: normal; letter-spacing: 0.04em; }
+.krant-rij a { margin-top: 10px; font: 400 13.5px/1.3 var(--letter); color: inherit; text-underline-offset: 4px; }
+.krant-voet { margin: 18px 0 0; font: 400 13.5px/1.5 var(--letter); color: var(--zacht); }
+@media (max-width: 780px) {
+  .krant-blad { grid-template-columns: 1fr; }
+  .krant-kolom { display: none; }
+  .krant-rij { grid-template-columns: 1fr; }
+  .krant-rij div { border-right: 0; border-bottom: 1px solid var(--inkt); }
+  .krant-rij div:last-child { border-bottom: 0; }
+  .krant-lijn small:nth-child(2) { display: none; }
+}
+
+/* ---- De voorlader van de beeldvullende versies. De klassen komen van <html> (data-krant, data-volbeeld), dus hij
+   staat er bij het eerste beeld, vóór er een regel script heeft gelopen. */
+.voorlader { display: none; }
+html[data-krant] .voorlader, html[data-volbeeld] .voorlader, body.vol .voorlader {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(22px, 4vh, 40px);
+  padding: 24px; background: #071318; color: #dfe0aa; text-align: center; transition: opacity 0.8s ease;
+}
+.voorlader[hidden] { display: none !important; }
+.voorlader.weg { opacity: 0; pointer-events: none; }
+.vl-merk { width: min(250px, 60vw); aspect-ratio: 654 / 70; background: #dfe0aa; -webkit-mask: url("woordmerk-site.svg") center / contain no-repeat; mask: url("woordmerk-site.svg") center / contain no-repeat; }
+.vl-zin { margin: 0; max-width: 17em; font: 400 clamp(24px, 3.2vw, 44px)/1.14 "Fraunces", Georgia, serif; letter-spacing: -0.015em; text-wrap: balance; }
+.vl-lijn { width: min(260px, 60vw); height: 1.5px; background: rgba(223, 224, 170, 0.22); }
+.vl-lijn i { display: block; height: 100%; background: #f3a83c; transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.25s linear; }
+.vl-klein { margin: 0; display: flex; gap: 1.6em; font: 400 12.5px/1 var(--letter); letter-spacing: 0.22em; text-transform: uppercase; }
+.vl-klein b { font-weight: 400; color: #f3a83c; min-width: 3em; text-align: left; }
+html[data-krant] .balk-acties, html[data-volbeeld] .balk-acties { display: none; }
+html[data-krant] .melding, html[data-volbeeld] .melding { display: none; }
+body.vol .balk .merk { height: 15px; }
