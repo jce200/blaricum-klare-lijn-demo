@@ -11,9 +11,20 @@
   </script>
 </head>
 <body data-modus="scroll">
+  <!-- Vóór het eerste beeld: de beeldvullende versies krijgen hun klassen meteen, zodat de oude balk met de
+       sfeerknoppen niet even te zien is. (app.js zet dezelfde klassen; dat komt pas als three.js binnen is.) -->
+  <script>(function () { var d = document.documentElement, q = new URLSearchParams(location.search); if (q.has('krant')) d.dataset.krant = ''; if (q.has('vol')) d.dataset.volbeeld = ''; var k = d.dataset.krant !== undefined, v = k || d.dataset.volbeeld !== undefined; if (q.get('verhaal') !== 'film') document.body.classList.add('ochtend'); if (v) document.body.classList.add('vol'); if (k) document.body.classList.add('krant'); })();</script>
+  <!-- De voorlader: in de inkt van de plaat, met de zin van de homepage van monastic.nl. De klok loopt met het
+       laden op naar 8:45, de tijd waarmee de film begint. -->
+  <div class="voorlader" id="voorlader" role="status">
+    <div class="vl-merk" role="img" aria-label="Monastic"></div>
+    <p class="vl-zin">Hier ontwerpt en bouwt Monastic websites, AI-toepassingen en interactieve 3D.</p>
+    <div class="vl-lijn"><i id="vl-balk"></i></div>
+    <p class="vl-klein"><span>Blaricum wordt getekend</span><b id="vl-tijd">8:00</b></p>
+  </div>
   <header class="balk">
     <a class="merk-link" href="#deel-1" aria-label="Monastic, terug naar het begin">
-      <img class="merk" src="woordmerk.svg" alt="Monastic">
+      <img class="merk" src="woordmerk-site.svg" alt="Monastic">
     </a>
     <div class="balk-acties">
       <nav class="keuze" id="vrij-tijd-nav" aria-label="Tijdstip vrij rondkijken" hidden>
@@ -124,7 +135,8 @@
             <h4>Bakker begint om vijf uur</h4><div class="krant-grijs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
           <div class="krant-adv">
-            <img src="woordmerk.svg" alt="Monastic">
+            <div class="krant-merk" data-masker="woordmerk-site.svg" role="img" aria-label="Monastic"></div>
+            <svg class="krant-blad-dom" viewBox="-30 -82 60 164" aria-hidden="true"><path d="M0 70Q55 20 0 -80Q-55 20 0 70Z" fill="#f3a83c"/></svg>
             <h1>Digitale ideeën, zorgvuldig gebouwd.</h1>
             <p>Hier ontwerpt en bouwt Monastic websites, AI-toepassingen en interactieve 3D.</p>
             <a class="krant-bel" href="mailto:hi@monastic.nl">Bel aan</a>

@@ -328,5 +328,15 @@
   "schaduw-pos.bin": 0,
   "slag-pos.bin": 91584
  },
- "overgenomen": "export van de bron, zonder auto's (behalve de parkeerplaats van Schutte) en figuren, met de Porsche van het verhaal; zie gereedschap/neem-model-over.py"
+ "overgenomen": "export van de bron, zonder auto's (behalve de parkeerplaats van Schutte) en figuren, met de Porsche van het verhaal; zie gereedschap/neem-model-over.py",
+ "grootte": {
+  "vlak-pos.bin": 29778696,
+  "vlak-slot.bin": 4963116,
+  "romp-pos.bin": 42264612,
+  "romp-normaal.bin": 10566153,
+  "romp-slot.bin": 7044102,
+  "lijn-pos.bin": 34693416,
+  "lijn-n.bin": 11564472,
+  "lijn-eig.bin": 17346708
+ }
 }

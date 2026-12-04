@@ -124,6 +124,8 @@ for naam, bestand in (('vPos', 'vlak-pos.bin'), ('vVak', 'vlak-slot.bin'), ('rPo
     uit[naam].tofile(UIT + bestand)
 info.update(driehoeken=int(len(uit['vPos'])), romp=int(len(uit['rPos'])), lijnen=int(len(uit['lPos'])))
 info['overgenomen'] = "export van de bron, zonder auto's (behalve de parkeerplaats van Schutte) en figuren, met de Porsche van het verhaal; zie gereedschap/neem-model-over.py"
+# de maten van de bestanden: daarmee toont de voorlader van de pagina hoe ver het laden is
+info['grootte'] = {b: os.path.getsize(UIT + b) for b in ('vlak-pos.bin', 'vlak-slot.bin', 'romp-pos.bin', 'romp-normaal.bin', 'romp-slot.bin', 'lijn-pos.bin', 'lijn-n.bin', 'lijn-eig.bin')}
 json.dump(info, open(UIT + 'model.json', 'w'), ensure_ascii=False, indent=1)
 print('vlakken', len(n['vPos']), '->', len(uit['vPos']), '| ronde vormen', len(n['rPos']), '->', len(uit['rPos']), '| lijnen', len(n['lPos']), '->', len(uit['lPos']))
 

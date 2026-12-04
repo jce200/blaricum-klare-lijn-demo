@@ -14,6 +14,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STIJLEN } from './stijlen.js';
 import { STEMMINGEN, paletRij, zonRichting, hex, stripStemming } from './stemmingen.js';
 import { bouwKantoor, kantoorCamera } from './kantoor.js';
+import { bouwKrant } from './krant.js';
 import { bouwBelHandCel, bouwDorpFiguren, bouwHalSchim, INTERCOM_POS, INTERCOM_NORMAAL } from './verhaal.js';
 
 const vraag = new URLSearchParams(location.search);
@@ -74,10 +75,33 @@ if (vraag.has('oog')) {
 // fel: oranje werd rood).
 const zet = (kleur, h) => kleur.setRGB(...hex(h), THREE.LinearSRGBColorSpace);
 
+// De voorlader (beeldvullende versies): het model is ruim honderdvijftig megabyte, dus de bezoeker ziet wat er
+// gebeurt. De lijn loopt mee met wat er binnen is, en de klok loopt op naar kwart voor negen, de tijd van de titel.
+const voorlader = document.getElementById('voorlader'), vlBalk = document.getElementById('vl-balk'), vlTijd = document.getElementById('vl-tijd');
+const voortgang = { geladen: 0, totaal: 0, grootte: {} };
+const meldVoortgang = (deel) => {
+  if (!voorlader) return;
+  const p = Math.max(0, Math.min(1, deel));
+  if (vlBalk) vlBalk.style.transform = `scaleX(${p.toFixed(4)})`;
+  if (vlTijd) vlTijd.textContent = '8:' + String(Math.round(p * 45)).padStart(2, '0');
+};
 const laad = async (naam, Soort) => {
   const r = await fetch(MODELMAP + naam);
   if (!r.ok) throw new Error(naam + ' niet gevonden');
-  return new Soort(await r.arrayBuffer());
+  const maat = voortgang.grootte[naam];
+  if (!r.body || !maat) return new Soort(await r.arrayBuffer());
+  // in stukken lezen, rechtstreeks in één blok van de bekende maat (geen tweede kopie in het geheugen)
+  const lezer = r.body.getReader(), alles = new Uint8Array(maat);
+  let plek = 0;
+  for (;;) {
+    const { done, value } = await lezer.read();
+    if (done) break;
+    if (plek + value.length > maat) throw new Error(naam + ' is groter dan opgegeven');
+    alles.set(value, plek); plek += value.length;
+    voortgang.geladen += value.length; meldVoortgang(0.95 * voortgang.geladen / voortgang.totaal);
+  }
+  if (plek !== maat) throw new Error(naam + ' is niet helemaal binnengekomen');
+  return new Soort(alles.buffer);
 };
 
 // Wat alle tekenprogramma's delen: zon, maanrichting, schaduwkaart, nevel, straatlantaarns, ganglicht en Porsche-koplampen.
@@ -2107,12 +2131,13 @@ if (OCHTEND) document.body.classList.add('ochtend');
 const KRANT = OCHTEND && (document.documentElement.dataset.krant !== undefined || vraag.has('krant'));
 const KRANT_MIDDEN = new THREE.Vector3(-35.39, 0.792, 26.2);        // het blad van een tafel op het terras (top op 78,5 cm)
 const KRANT_BOVEN = new THREE.Vector3(-0.53, 0, -0.848).normalize(); // de bovenkant van de pagina wijst naar het noordwesten
-const KRANT_B = 0.40, KRANT_H = 0.56;                               // de krant: 40 bij 56 cm
+const krantMaat = { B: 0.40, H: 0.56 };                             // de krant in meters; krant.js past ze aan het venster aan
+let krantZak = 0;                                                   // 0 in de film, 1 als de camera recht boven de krant hangt
 // Het pad van het blad: van de weg achter de Porsche omhoog, links langs de dame, over de stoep (een halve meter
 // van de lantaarn), over de heg van 1,20 m en neer op de krant.
 const BLAD_PAD = new THREE.CatmullRomCurve3([[-32.6, 0.5, 41.6], [-32.5, 1.3, 39.5], [-32.7, 1.8, 37.2], [-33.0, 2.3, 33.5], [-33.2, 2.2, 30.0],
   [-34.2, 1.9, 27.8], [-34.95, 1.25, 26.8], [-35.18, 0.80, 26.33]].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
-const BLAD_VAN = 0.60, BLAD_TOT = 0.90, KRANT_ZAK = 0.885, KRANT_PAGINA = 0.955;
+const BLAD_VAN = 0.60, BLAD_TOT = 0.90, KRANT_ZAK = 0.885;
 const bladDeel = (u) => { const t = Math.max(0, Math.min(1, (u - BLAD_VAN) / (BLAD_TOT - BLAD_VAN))); return 1 - Math.pow(1 - t, 1.6); };   // het landt uitlopend
 const krantA = new THREE.Vector3(), krantB = new THREE.Vector3(), krantC = new THREE.Vector3();
 const VOL = !KRANT && OCHTEND && (document.documentElement.dataset.volbeeld !== undefined || vraag.has('vol'));
@@ -2219,6 +2244,7 @@ function ochtendCamera(u, oog, doel) {
     hoek += (38 - hoek) * volg;
   }
   let rol = (a.rol + (b.rol - a.rol) * zacht) * Math.PI / 180;
+  krantZak = 0;
   if (KRANT && u > 0.65) {
     // Achter het blad aan: 2,4 m erachter en een halve meter erboven, kijkend naar waar het heen gaat.
     const mee = smooth01((u - 0.655) / 0.07), deel = bladDeel(u);
@@ -2228,14 +2254,15 @@ function ochtendCamera(u, oog, doel) {
     krantC.set(krantA.x + krantB.x * 0.6, krantA.y - 0.05, krantA.z + krantB.z * 0.6);
     doel.lerp(krantC, mee);
     hoek += (36 - hoek) * mee; rol *= 1 - mee;
-    // Het slot: recht boven de krant, zo hoog dat de pagina het beeld in de breedte vult; op een liggend scherm
-    // is dat de bovenste helft van de pagina (de kop en de advertentie), op een staand scherm de hele krant.
+    // Het slot: recht boven de krant, precies zo hoog dat de krant het beeld in de breedte vult en haar bovenrand
+    // op de bovenrand van het beeld ligt. Dan valt de pagina (krant.js legt haar in perspectief op de krant) samen
+    // met het venster en is het perspectief vanzelf weg.
     const zak = smooth01((u - KRANT_ZAK) / 0.065);
+    krantZak = zak;
     if (zak > 0) {
-      const eindHoek = 30, echt = hoekVoorScherm(eindHoek) * Math.PI / 360, breed = KRANT_B / 0.93;
-      const hoog = breed / (2 * Math.tan(echt) * camera.aspect), zicht = breed / camera.aspect;
-      const schuif = Math.max(0, (KRANT_H - zicht) / 2 - 0.006);
-      krantC.copy(KRANT_MIDDEN).addScaledVector(KRANT_BOVEN, schuif);
+      const eindHoek = 30, echt = hoekVoorScherm(eindHoek) * Math.PI / 360;
+      const hoog = krantMaat.B / (2 * Math.tan(echt) * camera.aspect), zicht = krantMaat.B / camera.aspect;
+      krantC.copy(KRANT_MIDDEN).addScaledVector(KRANT_BOVEN, Math.max(0, (krantMaat.H - zicht) / 2));
       doel.lerp(krantC, zak);
       krantC.y += hoog; oog.lerp(krantC, zak);
       ochtendOp.lerp(KRANT_BOVEN, zak).normalize();
@@ -2243,78 +2270,6 @@ function ochtendCamera(u, oog, doel) {
     }
   }
   return { hoek, rol };
-}
-// De krant op de terrastafel en het ene blad dat erop landt (proef "krant"). De krant is een vlak met een getekende
-// pagina: dezelfde opmaak als de pagina in index.html waar hij in overgaat, in de inkt en het papier van de plaat.
-function bouwKrant() {
-  const groep = new THREE.Group();
-  const doek = document.createElement('canvas'); doek.width = 1400; doek.height = 1960;
-  const tex = new THREE.CanvasTexture(doek); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
-  const INKT = '#0a1d26', PAPIER = '#e9eab8', GRIJS = '#b9c59f';
-  const teken = (merk) => {
-    const g = doek.getContext('2d'), F = '"Fraunces", Georgia, serif', S = '"Futura PT", "Jost", sans-serif';
-    g.fillStyle = PAPIER; g.fillRect(0, 0, 1400, 1960); g.fillStyle = INKT; g.textBaseline = 'alphabetic';
-    const klein = (t, x, y, lijn, maat = 19) => { g.font = `400 ${maat}px ${S}`; g.textAlign = lijn; try { g.letterSpacing = '4px'; } catch (e) { /* oudere browsers */ } g.fillText(t.toUpperCase(), x, y); try { g.letterSpacing = '0px'; } catch (e) { /* idem */ } };
-    g.textAlign = 'center'; g.font = '400 150px "theodosia-condensed", ' + F; g.fillText('De Ochtend', 700, 158);
-    klein('Blaricum', 70, 150, 'left'); klein('8:46', 1330, 150, 'right');
-    g.fillRect(70, 190, 1260, 5); klein('Ochtendeditie', 700, 228, 'center', 17); klein('Meentweg 1-a', 1330, 228, 'right', 17); klein('Blaricum', 70, 228, 'left', 17); g.fillRect(70, 246, 1260, 2);
-    const kolom = (x, y, kop, regels) => {
-      g.textAlign = 'left'; g.font = '400 34px ' + F; g.fillStyle = INKT;
-      let yy = y; for (const deel of kop) { g.fillText(deel, x, yy); yy += 40; }
-      g.fillStyle = GRIJS; for (let i = 0; i < regels; i++) g.fillRect(x, yy - 14 + i * 22, 280 * (i % 4 === 3 ? 0.64 : i % 3 === 2 ? 0.82 : 1), 10);
-      g.fillStyle = INKT; return yy + regels * 22 + 44;
-    };
-    let y = kolom(70, 322, ['Voorrang verleend', 'op de Torenlaan'], 9); y = kolom(70, y, ['Bakker begint', 'om vijf uur'], 14); kolom(70, y, ['Markt op het plein'], 9);
-    y = kolom(1050, 322, ['Eerste blad', 'op het terras'], 8); y = kolom(1050, y, ['Paard en wagen', 'door het dorp'], 15); kolom(1050, y, ['Hei in de ochtend'], 9);
-    // de advertentie
-    g.lineWidth = 5; g.strokeStyle = INKT; g.strokeRect(392.5, 292.5, 615, 880);
-    if (merk) { const b = 330, h = b * (merk.height / merk.width); g.drawImage(merk, 700 - b / 2, 372 - h / 2, b, h); }
-    g.textAlign = 'center'; g.font = '400 92px ' + F;
-    ['Digitale', 'ideeën,', 'zorgvuldig', 'gebouwd.'].forEach((regel, i) => g.fillText(regel, 700, 520 + i * 96));
-    g.font = '400 27px ' + S; g.fillText('Hier ontwerpt en bouwt Monastic websites,', 700, 895); g.fillText('AI-toepassingen en interactieve 3D.', 700, 932);
-    g.fillRect(596, 982, 208, 72); g.fillStyle = PAPIER; klein('Bel aan', 702, 1026, 'center', 20); g.fillStyle = INKT;
-    klein('Meentweg 1-a · Blaricum · monastic.nl', 700, 1118, 'center', 16);
-    // kleine advertenties
-    g.fillRect(70, 1230, 1260, 5); klein('Kleine advertenties', 70, 1272, 'left', 17);
-    g.lineWidth = 2; g.strokeRect(71, 1296, 1258, 250);
-    [['Website,', 'vaste prijs', 'vanaf € 1.450'], ['WordPress-', 'check', '€ 249'], ['AI-', 'kansenscan', '€ 495'], ['3D &', 'interactief', 'op aanvraag']].forEach(([k1, k2, prijs], i) => {
-      const x = 71 + i * 314.5; if (i) g.fillRect(x, 1296, 2, 250);
-      g.textAlign = 'left'; g.font = '400 36px ' + F; g.fillText(k1, x + 24, 1350); g.fillText(k2, x + 24, 1392);
-      g.fillStyle = GRIJS; for (let k = 0; k < 3; k++) g.fillRect(x + 24, 1418 + k * 20, 250 * (k === 2 ? 0.6 : 1), 9); g.fillStyle = INKT;
-      g.font = '400 25px ' + S; g.fillText(prijs, x + 24, 1516);
-    });
-    g.fillStyle = GRIJS; for (let k = 0; k < 4; k++) for (let i = 0; i < 12; i++) g.fillRect(70 + k * 320, 1610 + i * 24, 290 * (i % 4 === 3 ? 0.6 : 1), 10);
-    tex.needsUpdate = true;
-  };
-  teken(null);
-  // het woordmerk is wit getekend: in inkt overzetten, en opnieuw tekenen zodra de letters er zijn
-  const im = new Image();
-  im.onload = () => {
-    const m = document.createElement('canvas'); m.width = 800; m.height = Math.round(800 * (im.naturalHeight || 60) / (im.naturalWidth || 400));
-    const mg = m.getContext('2d'); mg.drawImage(im, 0, 0, m.width, m.height); mg.globalCompositeOperation = 'source-in'; mg.fillStyle = INKT; mg.fillRect(0, 0, m.width, m.height);
-    teken(m);
-    if (document.fonts) Promise.all(['150px "theodosia-condensed"', '92px "Fraunces"', '27px "Futura PT"'].map((f) => document.fonts.load(f))).then(() => teken(m)).catch(() => {});
-  };
-  im.src = 'woordmerk.svg';
-  const rechts = new THREE.Vector3(-KRANT_BOVEN.z, 0, KRANT_BOVEN.x), hoek = (sx, sy) => KRANT_MIDDEN.clone().addScaledVector(rechts, sx * KRANT_B / 2).addScaledVector(KRANT_BOVEN, sy * KRANT_H / 2);
-  const p = [hoek(-1, -1), hoek(1, -1), hoek(1, 1), hoek(-1, 1)];
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([p[0], p[1], p[2], p[0], p[2], p[3]].flatMap((v) => [v.x, v.y + 0.004, v.z])), 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]), 2));
-  groep.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, fog: false, toneMapped: false })));
-  groep.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([...p, p[0]].map((v) => v.clone().setY(v.y + 0.005))), new THREE.LineBasicMaterial({ color: 0x0a1d26, fog: false, toneMapped: false })));
-  // het blad
-  const vorm = new THREE.Shape();
-  vorm.moveTo(0, -0.07); vorm.quadraticCurveTo(0.055, -0.02, 0, 0.08); vorm.quadraticCurveTo(-0.055, -0.02, 0, -0.07);
-  const blad = new THREE.Mesh(new THREE.ShapeGeometry(vorm, 6), new THREE.MeshBasicMaterial({ color: 0xf3a83c, side: THREE.DoubleSide, fog: false, toneMapped: false }));
-  blad.scale.setScalar(1.15); groep.add(blad);
-  return { groep, zet(u, sec) {
-    const deel = bladDeel(u), los = u > BLAD_VAN && deel < 1 ? Math.min(1, (1 - deel) * 9) : 0;      // het dwarrelen dooft uit bij de landing
-    BLAD_PAD.getPointAt(deel, blad.position);
-    if (u <= BLAD_VAN) blad.position.y = 0.11; else blad.position.y += 0.012 + los * 0.12 * Math.sin(u * 95 + sec * 1.3);
-    // in rust ligt het plat (de draaiing om de steel is dan de z-as); in de lucht tuimelt het
-    blad.rotation.set(-Math.PI / 2 + los * Math.sin(u * 140 + sec * 2.1) * 1.2, los * Math.sin(u * 26) * 1.4, 0.9 + los * Math.cos(u * 110 + sec * 1.7) * 1.0);
-  } };
 }
 // Blaadjes op de Torenlaan: ze liggen op de weg, vliegen op als de auto erlangs is en dwarrelen terug. Elk blad
 // heeft een vaste plek langs de route; `uOp` is de scrollstand waarop de auto daar passeert.
@@ -2608,11 +2563,11 @@ function pasDagScrollToe(uRaw, forceSlag = false) {
   tmpVooruit.subVectors(tmpDoel, tmpOog).normalize();
   tmpRechts.crossVectors(tmpVooruit, tmpUp).normalize();
   camera.position.copy(tmpOog)
-    .addScaledVector(tmpRechts, parX * 0.28)
-    .addScaledVector(tmpUp, -parY * 0.10);
+    .addScaledVector(tmpRechts, parX * 0.28 * (1 - krantZak))
+    .addScaledVector(tmpUp, -parY * 0.10 * (1 - krantZak));
   stuur.target.copy(tmpDoel)
-    .addScaledVector(tmpRechts, parX * 0.14)
-    .addScaledVector(tmpUp, -parY * 0.06);
+    .addScaledVector(tmpRechts, parX * 0.14 * (1 - krantZak))
+    .addScaledVector(tmpUp, -parY * 0.06 * (1 - krantZak));
   if (!OCHTEND) houdCameraVrij(camera.position, stuur.target);      // vangnet: ook met de muis opzij niet in een gevel
   camera.fov = hoekVoorScherm(ochtend ? ochtend.hoek : shot.hoek[0] + (shot.hoek[1] - shot.hoek[0]) * sf);
   // In het scrollverhaal richt de code de camera zelf (niet de besturing van het vrije rondkijken: die tilt een
@@ -2776,6 +2731,7 @@ async function begin() {
 
   const model = await (await fetch(MODELMAP + 'model.json')).json();
   vakNamen = model.slots;
+  if (model.grootte) { voortgang.grootte = model.grootte; voortgang.totaal = Object.values(model.grootte).reduce((a, b) => a + b, 0); }
   const id = Object.fromEntries(vakNamen.map((naam, i) => [naam, i]));
   const [vPos, vVak, rPosRaw, rNorRaw, rVakRaw, lPosRaw, lNRaw, lEigRaw] = await Promise.all([
     laad('vlak-pos.bin', Float32Array), laad('vlak-slot.bin', Uint8Array), laad('romp-pos.bin', Float32Array),
@@ -2871,7 +2827,11 @@ async function begin() {
 
   if (VOL) { kantoorGroep = bouwKantoor('woordmerk.svg'); scene.add(kantoorGroep); }
   if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); }
-  if (KRANT) { krant = bouwKrant(); scene.add(krant.groep); }
+  if (KRANT) {
+    krant = bouwKrant({ midden: KRANT_MIDDEN, boven: KRANT_BOVEN, maat: krantMaat, pad: BLAD_PAD, bladDeel, vanaf: BLAD_VAN, zak: KRANT_ZAK, smooth01, doek,
+      opnieuw: () => { if (isAfdruk && window.__hertekenAfdruk) window.__hertekenAfdruk(); } });
+    scene.add(krant.groep);
+  }
 
   // De hoogtekaart voor de botsbeveiliging van de camera. Ontbreekt hij, dan werkt alles, alleen zonder vangnet.
   try { HK.data = await laad('hoogte.bin', Uint8Array); } catch (fout) { console.warn('Geen hoogtekaart: de camera wordt niet tegengehouden.'); }
@@ -3117,6 +3077,8 @@ async function begin() {
   }
 
   melding.hidden = true;
+  meldVoortgang(1);
+  if (voorlader) { voorlader.classList.add('weg'); setTimeout(() => { voorlader.hidden = true; }, isAfdruk ? 0 : 900); }
   // Het beeld komt op uit de inkt; in het ochtendverhaal staat er kort een titel in (stijl.css).
   if (isAfdruk) document.body.classList.add('afdruk');
   requestAnimationFrame(() => document.body.classList.add('klaar'));
@@ -3128,7 +3090,7 @@ async function begin() {
   if (minuutEl && !isAfdruk) {
     let minuten = 8 * 60 + 45;
     const krantTijd = document.getElementById('krant-tijd');
-    const tik = () => { minuten++; minuutEl.textContent = String(minuten % 60).padStart(2, '0'); if (uurEl) uurEl.textContent = String(Math.floor(minuten / 60) % 24); if (krantTijd) krantTijd.textContent = (Math.floor(minuten / 60) % 24) + ':' + String(minuten % 60).padStart(2, '0'); };
+    const tik = () => { minuten++; minuutEl.textContent = String(minuten % 60).padStart(2, '0'); if (uurEl) uurEl.textContent = String(Math.floor(minuten / 60) % 24); if (krantTijd) { krantTijd.textContent = (Math.floor(minuten / 60) % 24) + ':' + String(minuten % 60).padStart(2, '0'); if (krant) krant.ververs(); } };
     setTimeout(() => { tik(); setInterval(tik, 60000); }, 2000 + 2400);
   }
   // De titel staat in Theodosia Condensed (Adobe Fonts, via de insluitcode in index.html). Die letter is een
@@ -3189,21 +3151,9 @@ async function begin() {
     camera.updateProjectionMatrix();
     kantoorGroep.userData.zetSchermBeeld(doel.texture);
   };
-  // De krantenpagina (proef "krant"): zolang de film loopt staat ze vast boven in beeld en komt ze op uit de
-  // getekende krant; is de film uit, dan ligt ze gewoon in de pagina en scrolt de bezoeker verder. De plek in de
-  // pagina (krant-plek) houdt haar hoogte vast, zodat de lengte van het scrollen niet verspringt.
-  const krantPlek = document.getElementById('krant-plek'), krantPagina = document.getElementById('krant-pagina');
-  const pasKrantPagina = () => {
-    if (!krantPlek || !krantPagina) return;
-    const h = krantPagina.offsetHeight; if (krantPlek._h !== h) { krantPlek._h = h; krantPlek.style.minHeight = h + 'px'; }
-    const vast = window.scrollY < krantPlek.offsetTop - 0.5 || vraag.has('u');
-    const zicht = vast ? smooth01((scrollU - KRANT_PAGINA) / 0.04) : 1;
-    // het woordmerk en de knop bovenin wijken zodra de camera boven de krant zakt: de krant heeft haar eigen kop
-    const kop = vast ? 1 - smooth01((scrollU - KRANT_ZAK) / 0.05) : 0;
-    if (krantPlek._kop !== kop) { krantPlek._kop = kop; for (const el of document.querySelectorAll('.balk, .vol-cta')) { el.style.opacity = kop.toFixed(3); el.style.pointerEvents = kop > 0.5 ? '' : 'none'; } }
-    if (krantPagina._vast !== vast) { krantPagina._vast = vast; krantPagina.classList.toggle('vast', vast); }
-    if (krantPagina._z !== zicht) { krantPagina._z = zicht; krantPagina.style.opacity = zicht.toFixed(3); krantPagina.style.visibility = zicht > 0.004 ? 'visible' : 'hidden'; krantPagina.style.pointerEvents = zicht > 0.9 ? 'auto' : 'none'; }
-  };
+  // De krantenpagina: krant.js legt haar in perspectief op de krant in het dorp, en laat haar los als de film uit is.
+  const pasKrantPagina = () => { if (krant) krant.pasPagina(camera, scrollU, vraag.has('u')); };
+  window.__hertekenAfdruk = () => { pasDagScrollToe(scrollU, true); pasKrantPagina(); renderNu(); };
   const datumEl = document.getElementById('krant-datum');
   if (datumEl) datumEl.textContent = new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
   let beelden = 0, vorige = performance.now(), traagste = 0;
@@ -3264,4 +3214,7 @@ async function begin() {
   });
 }
 
-begin().catch((fout) => { melding.textContent = 'Het dorp kon niet geladen worden: ' + fout.message; console.error(fout); });
+begin().catch((fout) => {
+  melding.textContent = 'Het dorp kon niet geladen worden: ' + fout.message; console.error(fout);
+  const zin = voorlader && voorlader.querySelector('.vl-klein span'); if (zin) zin.textContent = 'Het dorp kon niet geladen worden';
+});
