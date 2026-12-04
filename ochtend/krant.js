@@ -47,7 +47,7 @@ function perspectief(van, naar) {
 
 export function bouwKrant(o) {
   const pagina = document.getElementById('krant-pagina'), plek = document.getElementById('krant-plek');
-  const bladDom = pagina ? pagina.querySelector('.krant-blad-dom') : null;
+  const bladDom = pagina ? pagina.querySelector('.krant-blad-dom') : null, vouw = pagina ? pagina.querySelector('.krant-vouw') : null;
   const groep = new THREE.Group();
   const rechts = new THREE.Vector3(-o.boven.z, 0, o.boven.x);
   const doek = document.createElement('canvas'); doek.width = 1400; doek.height = 1960;
@@ -55,6 +55,25 @@ export function bouwKrant(o) {
   const vlak = new THREE.Mesh(new THREE.BufferGeometry(), mat);
   const rand = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x0a1d26, fog: false, toneMapped: false }));
   groep.add(vlak, rand);
+  mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -2;
+  // Een krant is geen los vel (de eigenaar, 4 december: "realistischer dan een rechthoekig vlak"): onder de voorpagina
+  // liggen nog twee vellen, elk een paar graden gedraaid en verschoven zodat hun randen eronderuit komen, en het
+  // geheel werpt een harde inktschaduw op de tafel. De voorpagina zelf blijft vlak: daar ligt de echte pagina op.
+  const onder = [[0xd4d8a3, -0.0016, 0.045, 0.010, -0.007], [0xc6cd9b, -0.0032, -0.03, -0.008, -0.011], [0x0a1d26, -0.0048, 0.012, 0.016, -0.016]].map(([kleur, y, draai, dx, dy], i) => {
+    const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: kleur, side: THREE.DoubleSide, fog: false, toneMapped: false, transparent: i === 2, opacity: i === 2 ? 0.42 : 1, depthWrite: i !== 2 }));
+    const l = new THREE.Line(new THREE.BufferGeometry(), rand.material); l.visible = i !== 2;
+    groep.add(m, l); return { m, l, y, draai, dx, dy };
+  });
+  // Het tafelblad (alleen als de krant bij de man met de espresso ligt): zijn getekende tafel is plat, dus ligt er
+  // een echt blad op dezelfde plek en hoogte, zo groot dat het getekende blad erin verdwijnt. De poot is de zijne.
+  if (o.tafel) {
+    const [tx, ty, tz, straal, dik] = o.tafel;
+    const blad3d = new THREE.Mesh(new THREE.CylinderGeometry(straal, straal, dik, 40), [new THREE.MeshBasicMaterial({ color: 0x86a892, fog: false, toneMapped: false }), new THREE.MeshBasicMaterial({ color: 0xdcdfae, fog: false, toneMapped: false }), new THREE.MeshBasicMaterial({ color: 0x4f8480, fog: false, toneMapped: false })]);
+    blad3d.position.set(tx, ty - dik / 2, tz);
+    const inkt = new THREE.Mesh(new THREE.CylinderGeometry(straal + 0.009, straal + 0.009, dik + 0.012, 40), new THREE.MeshBasicMaterial({ color: 0x0a1d26, side: THREE.BackSide, fog: false, toneMapped: false }));
+    inkt.position.copy(blad3d.position);
+    groep.add(blad3d, inkt);
+  }
   // het blad: een klein herfstblad van negen centimeter
   // Het blad is in de lucht vijftien centimeter (anders is het op twee meter niet te volgen) en ligt als een blaadje
   // van zes centimeter op de pagina: het krimpt in de laatste meters van zijn vlucht, waar de afstand dat verbergt.
@@ -90,6 +109,14 @@ export function bouwKrant(o) {
     vlak.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([h[3], h[2], h[1], h[3], h[1], h[0]].flatMap((v) => hoog(v, 0))), 3));
     vlak.geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]), 2));
     rand.geometry.dispose(); rand.geometry = new THREE.BufferGeometry().setFromPoints([...h, h[0]].map((v) => new THREE.Vector3(...hoog(v, 0.0006))));
+    for (const vel of onder) {                                          // de vellen eronder en de schaduw
+      const c = Math.cos(vel.draai), sn = Math.sin(vel.draai);
+      const q = h.map((v) => { const a = v.clone().sub(o.midden), langs = a.dot(rechts), op = a.dot(o.boven); return new THREE.Vector3().copy(o.midden).addScaledVector(rechts, langs * c - op * sn + vel.dx).addScaledVector(o.boven, langs * sn + op * c + vel.dy).setY(o.midden.y + vel.y); });
+      vel.m.geometry.dispose(); vel.m.geometry = new THREE.BufferGeometry();
+      vel.m.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([q[3], q[2], q[1], q[3], q[1], q[0]].flatMap((v) => [v.x, v.y, v.z])), 3));
+      vel.l.geometry.dispose(); vel.l.geometry = new THREE.BufferGeometry().setFromPoints([...q, q[0]].map((v) => v.clone().setY(v.y + 0.0004)));
+    }
+    if (vouw) vouw.style.top = (M.Hpx / 2).toFixed(1) + 'px';
     // het blad: de tekening op de pagina heeft de maat en de plek van het blad in het dorp
     if (bladDom) {
       const px = M.W / o.maat.B;
@@ -106,7 +133,7 @@ export function bouwKrant(o) {
     const s = doek.width / M.W; doek.height = Math.max(8, Math.round(M.Hpx * s));
     const g = doek.getContext('2d'); g.fillStyle = rgb(WERELD_PAPIER); g.fillRect(0, 0, doek.width, doek.height);
     const wandel = (el) => {
-      if (el === bladDom) return;
+      if (el === bladDom || el === vouw) return;
       const st = getComputedStyle(el); if (st.display === 'none') return;
       const r = el.getBoundingClientRect(), x = (r.left - M.links) * s, y = (r.top - M.boven) * s, b = r.width * s, h = r.height * s;
       if (y > doek.height) return;
@@ -146,6 +173,7 @@ export function bouwKrant(o) {
       }
     };
     wandel(pagina);
+    g.fillStyle = 'rgba(10, 29, 38, 0.22)'; g.fillRect(0, Math.round(doek.height / 2), doek.width, Math.max(1, Math.round(s)));      // de vouw
     if (mat.map) mat.map.dispose();
     mat.map = new THREE.CanvasTexture(doek); mat.map.colorSpace = THREE.SRGBColorSpace; mat.map.anisotropy = 16; mat.needsUpdate = true;
     if (o.opnieuw) o.opnieuw();
@@ -188,7 +216,7 @@ export function bouwKrant(o) {
       // de kleur: van het papier van de plaat naar het papier van de site
       const kleur = Math.round((vast ? o.smooth01((u - o.zak - 0.03) / 0.035) : 1) * 200) / 200;
       if (kleur !== vorigeKleur) {
-        vorigeKleur = kleur;
+        vorigeKleur = kleur; if (vouw) vouw.style.opacity = ((1 - kleur) * 0.22).toFixed(3);
         for (const naam of Object.keys(EIND)) pagina.style.setProperty(naam, rgb(BEGIN[naam].map((v, i) => Math.round(v + (EIND[naam][i] - v) * kleur))));
       }
       // het woordmerk en de knop bovenin wijken zodra de camera boven de krant zakt: de krant heeft haar eigen kop

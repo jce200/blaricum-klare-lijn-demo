@@ -76,14 +76,18 @@ if (vraag.has('oog')) {
 const zet = (kleur, h) => kleur.setRGB(...hex(h), THREE.LinearSRGBColorSpace);
 
 // De voorlader (beeldvullende versies): het model is ruim honderdvijftig megabyte, dus de bezoeker ziet wat er
-// gebeurt. De lijn loopt mee met wat er binnen is, en de klok loopt op naar kwart voor negen, de tijd van de titel.
-const voorlader = document.getElementById('voorlader'), vlBalk = document.getElementById('vl-balk'), vlTijd = document.getElementById('vl-tijd');
+// gebeurt: een percentage, en een inktlijn die het silhouet van het dorp tekent zover als het binnen is.
+const voorlader = document.getElementById('voorlader'), vlTijd = document.getElementById('vl-tijd');
 const voortgang = { geladen: 0, totaal: 0, grootte: {} };
+const vlPad = document.getElementById('vl-pad'), vlBlad = document.getElementById('vl-blad');
+const vlLengte = vlPad && vlPad.getTotalLength ? vlPad.getTotalLength() : 0;
 const meldVoortgang = (deel) => {
   if (!voorlader) return;
   const p = Math.max(0, Math.min(1, deel));
-  if (vlBalk) vlBalk.style.transform = `scaleX(${p.toFixed(4)})`;
-  if (vlTijd) vlTijd.textContent = '8:' + String(Math.round(p * 45)).padStart(2, '0');
+  if (vlTijd) vlTijd.textContent = Math.round(p * 100) + '%';
+  // de lijn tekent het dorp zover als het binnen is; het blad zweeft voor de pen uit
+  if (vlPad) vlPad.style.strokeDashoffset = (1 - p).toFixed(4);
+  if (vlBlad && vlLengte) { const q = vlPad.getPointAtLength(vlLengte * p); vlBlad.style.left = (q.x / 10).toFixed(2) + '%'; vlBlad.style.top = ((q.y - 40) / 1.5).toFixed(2) + '%'; }
 };
 const laad = async (naam, Soort) => {
   const r = await fetch(MODELMAP + naam);
@@ -2129,14 +2133,20 @@ if (OCHTEND) document.body.classList.add('ochtend');
 // pagina: een advertentie van Monastic en kleine advertenties met wat het kost. Aan met data-krant op <html> of
 // ?krant. Geen vertelkaders, geen vlucht over de daken, geen kantoor.
 const KRANT = OCHTEND && (document.documentElement.dataset.krant !== undefined || vraag.has('krant'));
-const KRANT_MIDDEN = new THREE.Vector3(-35.39, 0.792, 26.2);        // het blad van een tafel op het terras (top op 78,5 cm)
-const KRANT_BOVEN = new THREE.Vector3(-0.53, 0, -0.848).normalize(); // de bovenkant van de pagina wijst naar het noordwesten
+// De krant ligt op tafel bij de man met de espresso (de eigenaar, 4 december). Zijn tekening is plat en staat hier
+// vast, met zijn voorkant naar het zuidoosten (KRANT_MAN_DRAAI): van daar komt de camera aan, en hij schuift uit
+// beeld voordat ze steil naar beneden kijkt. Op de plek van zijn getekende tafel ligt een echt tafelblad
+// (KRANT_TAFEL: 15 cm naar de camera toe, zodat zijn hand en kopje aan de achterrand staan); daarop de krant.
+const KRANT_MAN = [-33.7, 22.2], KRANT_MAN_DRAAI = 37;
+const KRANT_TAFEL = [-33.383, 0.832, 22.150, 0.46, 0.075];             // midden, hoogte van het blad (dat van de tekening: 83 cm), straal, dikte
+const KRANT_MIDDEN = new THREE.Vector3(-33.299, 0.8385, 22.262);        // 14 cm voor het midden van de tafel
+const KRANT_BOVEN = new THREE.Vector3(-0.68, 0, -0.733).normalize();    // de bovenkant van de pagina wijst naar de man
 const krantMaat = { B: 0.40, H: 0.56 };                             // de krant in meters; krant.js past ze aan het venster aan
 let krantZak = 0;                                                   // 0 in de film, 1 als de camera recht boven de krant hangt
 // Het pad van het blad: van de weg achter de Porsche omhoog, links langs de dame, over de stoep (een halve meter
-// van de lantaarn), over de heg van 1,20 m en neer op de krant.
-const BLAD_PAD = new THREE.CatmullRomCurve3([[-32.6, 0.5, 41.6], [-32.5, 1.3, 39.5], [-32.7, 1.8, 37.2], [-33.0, 2.3, 33.5], [-33.2, 2.2, 30.0],
-  [-34.2, 1.9, 27.8], [-34.95, 1.25, 26.8], [-35.18, 0.80, 26.33]].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
+// van de lantaarn), schuin over de heg van 1,20 m en neer op de krant.
+const BLAD_PAD = new THREE.CatmullRomCurve3([[-32.6, 0.5, 41.6], [-32.5, 1.3, 39.5], [-32.7, 1.8, 37.2], [-32.2, 2.3, 33.5], [-31.3, 2.3, 30.5],
+  [-30.9, 2.1, 27.5], [-31.5, 1.9, 25.2], [-32.5, 1.55, 23.5], [-33.26, 0.85, 22.32]].map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
 const BLAD_VAN = 0.60, BLAD_TOT = 0.90, KRANT_ZAK = 0.885;
 const bladDeel = (u) => { const t = Math.max(0, Math.min(1, (u - BLAD_VAN) / (BLAD_TOT - BLAD_VAN))); return 1 - Math.pow(1 - t, 1.6); };   // het landt uitlopend
 const krantA = new THREE.Vector3(), krantB = new THREE.Vector3(), krantC = new THREE.Vector3();
@@ -2246,10 +2256,12 @@ function ochtendCamera(u, oog, doel) {
   let rol = (a.rol + (b.rol - a.rol) * zacht) * Math.PI / 180;
   krantZak = 0;
   if (KRANT && u > 0.65) {
-    // Achter het blad aan: 2,4 m erachter en een halve meter erboven, kijkend naar waar het heen gaat.
-    const mee = smooth01((u - 0.655) / 0.07), deel = bladDeel(u);
+    // Achter het blad aan: 2,4 m erachter en een halve meter erboven, kijkend naar waar het heen gaat. Bij de
+    // tafel komt de camera dichterbij en hoger, zodat de heg niet voor de krant staat.
+    const mee = smooth01((u - 0.655) / 0.07), deel = bladDeel(u), dichtbij = smooth01((deel - 0.72) / 0.28);
     BLAD_PAD.getPointAt(deel, krantA); BLAD_PAD.getTangentAt(Math.min(0.97, deel), krantB); krantB.setY(0).normalize();
-    krantC.set(krantA.x - krantB.x * 2.4 - krantB.z * 0.3, krantA.y + 0.55, krantA.z - krantB.z * 2.4 + krantB.x * 0.3);
+    const ver = 2.4 - 0.75 * dichtbij;
+    krantC.set(krantA.x - krantB.x * ver - krantB.z * 0.3, krantA.y + 0.55 + 0.5 * dichtbij, krantA.z - krantB.z * ver + krantB.x * 0.3);
     oog.lerp(krantC, mee);
     krantC.set(krantA.x + krantB.x * 0.6, krantA.y - 0.05, krantA.z + krantB.z * 0.6);
     doel.lerp(krantC, mee);
@@ -2746,6 +2758,7 @@ async function begin() {
   // ---- Figuren. Het model heeft geen mensen meer (de poppen zijn eruit); een figuur is een tekening in de stijl
   // van de plaat, als vlakke uitsnede rechtop in het dorp. Dat klopt zolang de camera er min of meer recht voor
   // staat: van opzij is het een vel papier. Onder de voeten ligt een kleine inktvlek als schaduw.
+  if (KRANT) for (const f of FIGUREN) if (f.beeld.includes('espresso')) { f.plek = [KRANT_MAN[0], f.plek[1], KRANT_MAN[1]]; f.draai = KRANT_MAN_DRAAI; f.meedraaien = false; }
   for (const f of FIGUREN) {
     let tex = await new THREE.TextureLoader().loadAsync(f.beeld);
     if (f.advertentie) {
@@ -2828,7 +2841,7 @@ async function begin() {
   if (VOL) { kantoorGroep = bouwKantoor('woordmerk.svg'); scene.add(kantoorGroep); }
   if (OCHTEND) { blaadjes = bouwBlaadjes(); scene.add(blaadjes.groep); }
   if (KRANT) {
-    krant = bouwKrant({ midden: KRANT_MIDDEN, boven: KRANT_BOVEN, maat: krantMaat, pad: BLAD_PAD, bladDeel, vanaf: BLAD_VAN, zak: KRANT_ZAK, smooth01, doek,
+    krant = bouwKrant({ midden: KRANT_MIDDEN, boven: KRANT_BOVEN, maat: krantMaat, tafel: KRANT_TAFEL, pad: BLAD_PAD, bladDeel, vanaf: BLAD_VAN, zak: KRANT_ZAK, smooth01, doek,
       opnieuw: () => { if (isAfdruk && window.__hertekenAfdruk) window.__hertekenAfdruk(); } });
     scene.add(krant.groep);
   }

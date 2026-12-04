@@ -15,13 +15,19 @@
   <!-- Vóór het eerste beeld: de beeldvullende versies krijgen hun klassen meteen, zodat de oude balk met de
        sfeerknoppen niet even te zien is. (app.js zet dezelfde klassen; dat komt pas als three.js binnen is.) -->
   <script>(function () { var d = document.documentElement, q = new URLSearchParams(location.search); if (q.has('krant')) d.dataset.krant = ''; if (q.has('vol')) d.dataset.volbeeld = ''; var k = d.dataset.krant !== undefined, v = k || d.dataset.volbeeld !== undefined; if (q.get('verhaal') !== 'film') document.body.classList.add('ochtend'); if (v) document.body.classList.add('vol'); if (k) document.body.classList.add('krant'); })();</script>
-  <!-- De voorlader: in de inkt van de plaat, met de zin van de homepage van monastic.nl. De klok loopt met het
-       laden op naar 8:45, de tijd waarmee de film begint. -->
+  <!-- De voorlader: in de inkt van de plaat. Een dunne lijn tekent het silhouet van het dorp (boom, huis, de bakker,
+       lantaarn, het rieten dak, de Porsche) zover als het model binnen is, en het blad uit de film zweeft voor
+       de pen uit. Het percentage staat eronder. -->
   <div class="voorlader" id="voorlader" role="status">
     <div class="vl-merk" role="img" aria-label="Monastic"></div>
-    <p class="vl-zin">Hier ontwerpt en bouwt Monastic websites, AI-toepassingen en interactieve 3D.</p>
-    <div class="vl-lijn"><i id="vl-balk"></i></div>
-    <p class="vl-klein"><span>Blaricum wordt getekend</span><b id="vl-tijd">8:00</b></p>
+    <p class="vl-zin">Digitale ideeën, zorgvuldig gebouwd</p>
+    <div class="vl-dorp" aria-hidden="true">
+      <svg viewBox="0 40 1000 150" preserveAspectRatio="none">
+        <path id="vl-pad" pathLength="1" d="M0 182H70V150q-22-4-18-26q-2-22 22-22q12-16 30-4q22-4 22 18q10 18-12 26q-14 8-34 8V182H120V120L160 78L176 95V80h10V105L200 120V182H238V128H230L285 62L340 128H332V182H372V112h-7l2-16h10l2 16h-7V182H410V140Q420 100 470 96H600Q650 100 660 140V182H700V142q-28-4-24-32q-4-28 28-28q14-20 38-6q28-6 28 22q14 22-14 34q-18 10-44 10V182H790V118L835 74L880 118V182H900l2-14q10-16 34-20q20-2 32 12l22 6q8 4 6 16H1000"/>
+      </svg>
+      <span class="vl-blad" id="vl-blad"><svg viewBox="-30 -82 60 164"><path d="M0 70Q55 20 0 -80Q-55 20 0 70Z"/></svg></span>
+    </div>
+    <p class="vl-klein"><span>Blaricum wordt getekend</span><b id="vl-tijd">0%</b></p>
   </div>
   <header class="balk">
     <a class="merk-link" href="#deel-1" aria-label="Monastic, terug naar het begin">
@@ -52,6 +58,7 @@
       <div class="knip" id="knip" aria-hidden="true"></div>
       <div class="opkomst" aria-hidden="true"></div>
       <div class="openingstitel" id="openingstitel" aria-hidden="true"><span class="plaats">Blaricum</span><span class="uur"><b id="uurcijfer">8</b><i class="punt">:</i><b id="minuut">45</b></span></div>
+      <div class="wenk" aria-hidden="true"><span>Scrol<i></i></span></div>
       <aside class="cartouche" id="cartouche" aria-live="polite" hidden>
         <strong id="cartouche-titel">Blaricum · Vrij 3D</strong>
         <span id="cartouche-sub">Sleep om te draaien, scrol om in te zoomen</span>
@@ -127,6 +134,7 @@
        de koppen van de berichten zijn opvulling. -->
   <div class="krant-plek" id="krant-plek">
     <section class="krant-pagina" id="krant-pagina">
+      <div class="krant-vouw" aria-hidden="true"></div>
       <div class="krant-binnen">
         <div class="krant-kop"><small>Blaricum</small><span class="krant-naam">De Ochtend</span><small id="krant-tijd">8:45</small></div>
         <div class="krant-lijn"><small id="krant-datum">Ochtendeditie</small><small>Ochtendeditie</small><small>Meentweg 1-a</small></div>
