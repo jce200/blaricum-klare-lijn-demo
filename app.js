@@ -2273,7 +2273,7 @@ function bouwKrant() {
     ['Digitale', 'ideeën,', 'zorgvuldig', 'gebouwd.'].forEach((regel, i) => g.fillText(regel, 700, 520 + i * 96));
     g.font = '400 27px ' + S; g.fillText('Hier ontwerpt en bouwt Monastic websites,', 700, 895); g.fillText('AI-toepassingen en interactieve 3D.', 700, 932);
     g.fillRect(596, 982, 208, 72); g.fillStyle = PAPIER; klein('Bel aan', 702, 1026, 'center', 20); g.fillStyle = INKT;
-    klein('Meentweg 1-a · Blaricum · hi@monastic.nl', 700, 1118, 'center', 16);
+    klein('Meentweg 1-a · Blaricum · monastic.nl', 700, 1118, 'center', 16);
     // kleine advertenties
     g.fillRect(70, 1230, 1260, 5); klein('Kleine advertenties', 70, 1272, 'left', 17);
     g.lineWidth = 2; g.strokeRect(71, 1296, 1258, 250);
