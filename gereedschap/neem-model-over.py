@@ -126,6 +126,11 @@ info.update(driehoeken=int(len(uit['vPos'])), romp=int(len(uit['rPos'])), lijnen
 info['overgenomen'] = "export van de bron, zonder auto's (behalve de parkeerplaats van Schutte) en figuren, met de Porsche van het verhaal; zie gereedschap/neem-model-over.py"
 # de maten van de bestanden: daarmee toont de voorlader van de pagina hoe ver het laden is
 info['grootte'] = {b: os.path.getsize(UIT + b) for b in ('vlak-pos.bin', 'vlak-slot.bin', 'romp-pos.bin', 'romp-normaal.bin', 'romp-slot.bin', 'lijn-pos.bin', 'lijn-n.bin', 'lijn-eig.bin')}
+# en ingepakt (gzip, als .pak): de pagina haalt die en pakt ze in de browser uit; de onverpakte bestanden blijven
+# staan voor oudere versies van de pagina en voor browsers die niet kunnen uitpakken
+import gzip
+for b in info['grootte']: open(UIT + b + '.pak', 'wb').write(gzip.compress(open(UIT + b, 'rb').read(), 9, mtime=0))
+info['pak'] = True
 json.dump(info, open(UIT + 'model.json', 'w'), ensure_ascii=False, indent=1)
 print('vlakken', len(n['vPos']), '->', len(uit['vPos']), '| ronde vormen', len(n['rPos']), '->', len(uit['rPos']), '| lijnen', len(n['lPos']), '->', len(uit['lPos']))
 

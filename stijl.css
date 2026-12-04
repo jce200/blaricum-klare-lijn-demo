@@ -563,3 +563,8 @@ body[data-modus="vrij"] .wenk { display: none; }
 .krant-pagina { position: relative; }
 .krant-pagina.vast { position: fixed; }
 .krant-vouw { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--inkt); opacity: 0; pointer-events: none; }
+
+/* als het laden afbreekt: de reden, klein, en een knop om het opnieuw te proberen */
+.vl-fout { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; font: 400 13px/1.4 var(--letter); color: rgba(223, 224, 170, 0.6); }
+.vl-fout[hidden] { display: none; }
+.vl-fout button { appearance: none; background: none; border: 0; border-bottom: 1px solid #f3a83c; padding: 0 0 4px; color: #f3a83c; font: 400 17px/1.2 "Fraunces", Georgia, serif; cursor: pointer; }

@@ -78,7 +78,7 @@ const zet = (kleur, h) => kleur.setRGB(...hex(h), THREE.LinearSRGBColorSpace);
 // De voorlader (beeldvullende versies): het model is ruim honderdvijftig megabyte, dus de bezoeker ziet wat er
 // gebeurt: een percentage, en een inktlijn die het silhouet van het dorp tekent zover als het binnen is.
 const voorlader = document.getElementById('voorlader'), vlTijd = document.getElementById('vl-tijd');
-const voortgang = { geladen: 0, totaal: 0, grootte: {} };
+const voortgang = { geladen: 0, totaal: 0, grootte: {}, pak: false };
 const vlPad = document.getElementById('vl-pad'), vlBlad = document.getElementById('vl-blad');
 const vlLengte = vlPad && vlPad.getTotalLength ? vlPad.getTotalLength() : 0;
 const meldVoortgang = (deel) => {
@@ -89,23 +89,40 @@ const meldVoortgang = (deel) => {
   if (vlPad) vlPad.style.strokeDashoffset = (1 - p).toFixed(4);
   if (vlBlad && vlLengte) { const q = vlPad.getPointAtLength(vlLengte * p); vlBlad.style.left = (q.x / 10).toFixed(2) + '%'; vlBlad.style.top = ((q.y - 40) / 1.5).toFixed(2) + '%'; }
 };
+// Een bestand van het model laden. De bestanden staan ingepakt klaar (gzip, als .pak: 36 MB in plaats van 158) en
+// worden in de browser uitgepakt; een browser die dat niet kan, haalt het onverpakte bestand. Breekt de verbinding
+// af (op een telefoon gebeurde dat halverwege), dan begint alleen dat ene bestand opnieuw, tot drie keer toe.
 const laad = async (naam, Soort) => {
-  const r = await fetch(MODELMAP + naam);
-  if (!r.ok) throw new Error(naam + ' niet gevonden');
   const maat = voortgang.grootte[naam];
-  if (!r.body || !maat) return new Soort(await r.arrayBuffer());
-  // in stukken lezen, rechtstreeks in één blok van de bekende maat (geen tweede kopie in het geheugen)
-  const lezer = r.body.getReader(), alles = new Uint8Array(maat);
-  let plek = 0;
-  for (;;) {
-    const { done, value } = await lezer.read();
-    if (done) break;
-    if (plek + value.length > maat) throw new Error(naam + ' is groter dan opgegeven');
-    alles.set(value, plek); plek += value.length;
-    voortgang.geladen += value.length; meldVoortgang(0.95 * voortgang.geladen / voortgang.totaal);
+  if (!maat) {
+    const r = await fetch(MODELMAP + naam);
+    if (!r.ok) throw new Error(naam + ' niet gevonden');
+    return new Soort(await r.arrayBuffer());
   }
-  if (plek !== maat) throw new Error(naam + ' is niet helemaal binnengekomen');
-  return new Soort(alles.buffer);
+  const ingepakt = voortgang.pak && typeof DecompressionStream === 'function';
+  const alles = new Uint8Array(maat);          // rechtstreeks in één blok van de bekende maat (geen tweede kopie)
+  let plek = 0;
+  for (let poging = 1; ; poging++) {
+    try {
+      voortgang.geladen -= plek; plek = 0;      // een nieuwe poging telt dit bestand opnieuw
+      const r = await fetch(MODELMAP + naam + (ingepakt ? '.pak' : ''), poging > 1 ? { cache: 'reload' } : undefined);
+      if (!r.ok || !r.body) throw new Error(naam + ' niet gevonden (' + r.status + ')');
+      const lezer = (ingepakt ? r.body.pipeThrough(new DecompressionStream('gzip')) : r.body).getReader();
+      for (;;) {
+        const { done, value } = await lezer.read();
+        if (done) break;
+        if (plek + value.length > maat) throw new Error(naam + ' is groter dan opgegeven');
+        alles.set(value, plek); plek += value.length;
+        voortgang.geladen += value.length; meldVoortgang(0.95 * voortgang.geladen / voortgang.totaal);
+      }
+      if (plek !== maat) throw new Error(naam + ' is niet helemaal binnengekomen');
+      return new Soort(alles.buffer);
+    } catch (fout) {
+      if (poging >= 3) throw fout;
+      console.warn('Opnieuw laden (' + poging + '):', fout.message);
+      await new Promise((klaar) => setTimeout(klaar, 700 * poging));
+    }
+  }
 };
 
 // Wat alle tekenprogramma's delen: zon, maanrichting, schaduwkaart, nevel, straatlantaarns, ganglicht en Porsche-koplampen.
@@ -2743,7 +2760,7 @@ async function begin() {
 
   const model = await (await fetch(MODELMAP + 'model.json')).json();
   vakNamen = model.slots;
-  if (model.grootte) { voortgang.grootte = model.grootte; voortgang.totaal = Object.values(model.grootte).reduce((a, b) => a + b, 0); }
+  if (model.grootte) { voortgang.pak = !!model.pak; voortgang.grootte = model.grootte; voortgang.totaal = Object.values(model.grootte).reduce((a, b) => a + b, 0); }
   const id = Object.fromEntries(vakNamen.map((naam, i) => [naam, i]));
   const [vPos, vVak, rPosRaw, rNorRaw, rVakRaw, lPosRaw, lNRaw, lEigRaw] = await Promise.all([
     laad('vlak-pos.bin', Float32Array), laad('vlak-slot.bin', Uint8Array), laad('romp-pos.bin', Float32Array),
@@ -3229,5 +3246,8 @@ async function begin() {
 
 begin().catch((fout) => {
   melding.textContent = 'Het dorp kon niet geladen worden: ' + fout.message; console.error(fout);
-  const zin = voorlader && voorlader.querySelector('.vl-klein span'); if (zin) zin.textContent = 'Het dorp kon niet geladen worden';
+  // De voorlader zegt wat er misging (kort, voor wie het wil doorgeven) en biedt aan het opnieuw te proberen.
+  const zin = voorlader && voorlader.querySelector('.vl-klein span'); if (zin) zin.textContent = 'Het laden is afgebroken';
+  const foutEl = document.getElementById('vl-fout');
+  if (foutEl) { foutEl.hidden = false; const reden = foutEl.querySelector('span'); if (reden) reden.textContent = /alloc|memory|geheugen/i.test(fout.message) ? 'Te weinig geheugen op dit toestel.' : String(fout.message).slice(0, 90); }
 });
