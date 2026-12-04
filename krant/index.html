@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="nl" data-krant data-model="../dorp/" data-sfeer="strip">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monastic · Eén dag in Blaricum</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="stijl.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three.module.js", "three/addons/": "../vendor/jsm/" } }
+  </script>
+</head>
+<body data-modus="scroll">
+  <header class="balk">
+    <a class="merk-link" href="#deel-1" aria-label="Monastic, terug naar het begin">
+      <img class="merk" src="woordmerk.svg" alt="Monastic">
+    </a>
+    <div class="balk-acties">
+      <nav class="keuze" id="vrij-tijd-nav" aria-label="Tijdstip vrij rondkijken" hidden>
+        <button type="button" data-tijd="dag" aria-pressed="false">Dag</button>
+        <button type="button" data-tijd="nacht" aria-pressed="true">Nacht</button>
+      </nav>
+      <nav class="keuze" aria-label="Sfeer">
+        <button type="button" data-sfeer="album" aria-pressed="true">Album</button>
+        <button type="button" data-sfeer="noir" aria-pressed="false">Noir</button>
+        <button type="button" data-sfeer="strip" aria-pressed="false">Strip</button>
+      </nav>
+      <button type="button" id="vrij-knop" class="actie" aria-pressed="false">Vrij 3D</button>
+    </div>
+  </header>
+
+  <!-- Vaste 3D-scène achter het scrollverhaal (of volledig interactief in 'Vrij 3D') -->
+  <div class="podium">
+    <div class="kader" id="kader" data-sfeer="album">
+      <canvas id="doek"></canvas>
+      <div class="sfeer-textuur" aria-hidden="true"></div>
+      <div class="sfeer-vignet" aria-hidden="true"></div>
+      <div class="film-balk film-boven" aria-hidden="true"></div>
+      <div class="film-balk film-onder" aria-hidden="true"></div>
+      <div class="knip" id="knip" aria-hidden="true"></div>
+      <div class="opkomst" aria-hidden="true"></div>
+      <div class="openingstitel" id="openingstitel" aria-hidden="true"><span class="plaats">Blaricum</span><span class="uur"><b id="uurcijfer">8</b><i class="punt">:</i><b id="minuut">45</b></span></div>
+      <aside class="cartouche" id="cartouche" aria-live="polite" hidden>
+        <strong id="cartouche-titel">Blaricum · Vrij 3D</strong>
+        <span id="cartouche-sub">Sleep om te draaien, scrol om in te zoomen</span>
+      </aside>
+      <p class="melding" id="melding">Blaricum wordt getekend…</p>
+    </div>
+  </div>
+
+  <!-- Het scrollverhaal: vier zinnen, groot en midden in het beeld, zonder kader. De zinnen zijn letterlijk die van
+       monastic.nl (kop van de homepage en de titels van de drie diensten); ze gaan over het werk, niet over wat er
+       op dat moment in beeld is. Geen tijdstippen. -->
+  <!-- De beeldvullende versie (body.vol): de teksten van monastic.nl als bladopmaak over het beeld. Elk blok
+       staat een stuk van het scrollen in beeld (data-van en data-tot, 0..1); app.js zet de zichtbaarheid. -->
+  <div class="vol-laag" id="vol-laag">
+    <a class="vol-cta" href="mailto:hi@monastic.nl">Bespreek een idee</a>
+    <div class="vol-voet"><span id="vol-teller"></span><span>Meentweg 1-a · Blaricum</span></div>
+    <!-- De verteller (gekozen 3 december): de film zegt niets over diensten. Eén stem, in de ik-vorm, in het
+         vertelkader van een strip: een paar droge regels over de ochtend. Pas in het kantoor blijkt wie er
+         vertelt: op het scherm staat de film zelf. Daaronder volgt de gewone pagina (.na-film). -->
+    <p class="vol-blok verteller" data-van="0.06" data-tot="0.165">Kwart voor negen. Het dorp doet nog even alsof er niets hoeft.</p>
+    <p class="vol-blok verteller" data-van="0.27" data-tot="0.40">Sommigen hebben haast.</p>
+    <p class="vol-blok verteller" data-van="0.475" data-tot="0.565">Anderen hebben voorrang.</p>
+    <p class="vol-blok verteller" data-van="0.605" data-tot="0.675">Op het terras wordt de ochtend nog even uitgesteld.</p>
+    <p class="vol-blok verteller" data-van="0.82" data-tot="0.895">Ik zit hierboven. Onder de pannen.</p>
+    <section class="vol-blok links slot" data-van="0.955" data-tot="1">
+      <p class="vol-label">Meentweg 1-a · Blaricum</p>
+      <h2>Dit heb ik gemaakt.<br>Wat zal ik voor jou maken?</h2>
+      <p class="vol-knoppen">
+        <a class="vol-knop" href="mailto:hi@monastic.nl">Bel aan</a>
+        <a class="vol-link" href="#na-film">Wat ik doe en wat het kost</a>
+      </p>
+    </section>
+  </div>
+
+  <main class="dag-spoor" id="dag-spoor">
+    <section class="hoofdstuk" id="deel-1" data-stap="0">
+      <div class="zin">
+        <span class="zin-label">Boutique digital studio · Blaricum</span>
+        <h1>Digitale ideeën, zorgvuldig gebouwd.</h1>
+        <button type="button" class="scroll-hint" data-naar-stap="1" aria-label="Verder naar het volgende deel">↓</button>
+      </div>
+    </section>
+
+    <section class="hoofdstuk" id="deel-2" data-stap="1">
+      <div class="zin">
+        <span class="zin-label">Websites</span>
+        <h2>Websites die rustig overtuigen.</h2>
+      </div>
+    </section>
+
+    <section class="hoofdstuk" id="deel-3" data-stap="2">
+      <div class="zin">
+        <span class="zin-label">AI &amp; automatisering</span>
+        <h2>AI die echt iets oplost.</h2>
+      </div>
+    </section>
+
+    <section class="hoofdstuk" id="deel-4" data-stap="3">
+      <div class="zin">
+        <span class="zin-label">3D &amp; interactief</span>
+        <h2>Ruimte om een verhaal te beleven.</h2>
+        <div class="slot-acties">
+          <a class="knop-primair" href="https://monastic.nl/websites/" target="_blank" rel="noopener">Websites &amp; vaste prijzen ↗</a>
+          <a class="knop-lijn" href="https://monastic.nl/wordpress/" target="_blank" rel="noopener">WordPress-check ↗</a>
+          <button type="button" class="knop-lijn" id="slot-vrij-knop">Vrij rondkijken in 3D</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Proef "krant" (body.krant): de krant waar de film op eindigt, als pagina. Ze komt op uit de getekende krant
+       op de terrastafel (app.js, pasKrantPagina). De prijzen komen uit de notitie van de eigenaar van 24 november;
+       de koppen van de berichten zijn opvulling. -->
+  <div class="krant-plek" id="krant-plek">
+    <section class="krant-pagina" id="krant-pagina">
+      <div class="krant-binnen">
+        <div class="krant-kop"><small>Blaricum</small><span class="krant-naam">De Ochtend</span><small id="krant-tijd">8:45</small></div>
+        <div class="krant-lijn"><small id="krant-datum">Ochtendeditie</small><small>Ochtendeditie</small><small>Meentweg 1-a</small></div>
+        <div class="krant-blad">
+          <div class="krant-kolom">
+            <h4>Voorrang verleend op de Torenlaan</h4><div class="krant-grijs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <h4>Bakker begint om vijf uur</h4><div class="krant-grijs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="krant-adv">
+            <img src="woordmerk.svg" alt="Monastic">
+            <h1>Digitale ideeën, zorgvuldig gebouwd.</h1>
+            <p>Hier ontwerpt en bouwt Monastic websites, AI-toepassingen en interactieve 3D.</p>
+            <a class="krant-bel" href="mailto:hi@monastic.nl">Bel aan</a>
+            <div class="krant-adres">Meentweg 1-a · Blaricum · hi@monastic.nl</div>
+          </div>
+          <div class="krant-kolom">
+            <h4>Eerste blad op het terras</h4><div class="krant-grijs"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <h4>Paard en wagen door het dorp</h4><div class="krant-grijs"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="krant-klein">
+          <small>Kleine advertenties</small>
+          <div class="krant-rij">
+            <div><b>Website, vaste prijs</b><span>Compact, bedrijfssite of op maat. Van ontwerp tot lancering.</span><em>vanaf € 1.450</em><a href="https://monastic.nl/websites/">Websites en vaste prijzen</a></div>
+            <div><b>WordPress-check</b><span>Bestaande site laten nakijken: snelheid, veiligheid, onderhoud.</span><em>€ 249</em><a href="https://monastic.nl/wordpress/">Over de WordPress-check</a></div>
+            <div><b>AI-kansenscan</b><span>Wat kan er in jouw bedrijf slimmer? Klein beginnen, kritisch testen.</span><em>€ 495</em></div>
+            <div><b>3D &amp; interactief</b><span>Je pand, je gebied of je product als beeld waar je doorheen kunt. Zoals deze pagina.</span><em>op aanvraag</em></div>
+          </div>
+          <p class="krant-voet">Alle prijzen zijn exclusief btw. Het dorp hierboven is geen video: het wordt in je browser getekend.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Na de film: de gewone pagina. Wat Monastic doet en wat het kost, als rustige tekst. De teksten bij de drie
+       richtingen zijn die van de homepage van monastic.nl; de prijzen komen uit de notitie van de eigenaar van
+       24 november (docs/overdracht-neon in de monastic-repo). -->
+  <section class="na-film" id="na-film">
+    <div class="na-binnen">
+      <p class="na-label">Monastic · Blaricum</p>
+      <h2>Wat je net zag is geen video. Het draait live in je browser.</h2>
+      <p class="na-intro">Dat soort dingen maak ik. Websites, AI-toepassingen en interactieve 3D, vanuit Blaricum. Je praat met degene die het bouwt, en je weet vooraf wat het kost.</p>
+      <div class="na-rij">
+        <article>
+          <h3>Websites</h3>
+          <p>Heldere, onderscheidende websites die inhoud en techniek samenbrengen. Van structuur en ontwerp tot ontwikkeling, lancering en verdere groei.</p>
+          <ul>
+            <li><span>Compact</span><b>€ 1.450</b></li>
+            <li><span>Bedrijfssite</span><b>€ 2.950</b></li>
+            <li><span>Op maat</span><b>vanaf € 5.950</b></li>
+          </ul>
+          <a href="https://monastic.nl/websites/">Websites en vaste prijzen</a>
+        </article>
+        <article>
+          <h3>AI &amp; automatisering</h3>
+          <p>Praktische AI-toepassingen voor kennis, content en terugkerend werk. Klein beginnen, kritisch testen en pas uitbreiden wanneer het werkelijk waarde toevoegt.</p>
+          <ul>
+            <li><span>AI-kansenscan</span><b>€ 495</b></li>
+          </ul>
+        </article>
+        <article>
+          <h3>3D &amp; interactief</h3>
+          <p>3D-modellen, visualisaties en interactieve webervaringen voor gebouwen, gebieden, producten en ideeën die zich niet goed in een plat beeld laten vangen.</p>
+          <ul>
+            <li><span>Zoals deze pagina</span><b>op aanvraag</b></li>
+          </ul>
+        </article>
+      </div>
+      <p class="na-klein">Bestaande WordPress-site? Een <a href="https://monastic.nl/wordpress/">WordPress-check</a> kost € 249. Alle prijzen zijn exclusief btw.</p>
+      <div class="na-contact">
+        <h2>Een website, AI-idee of 3D-project in gedachten?</h2>
+        <p><a class="na-knop" href="mailto:hi@monastic.nl">Bespreek een idee</a></p>
+        <p class="na-klein">hi@monastic.nl · Meentweg 1-a, 1261 XR Blaricum</p>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

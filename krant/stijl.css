@@ -1,0 +1,506 @@
+/* Eén dag in Blaricum — rustige, scroll-gestuurde Klare Lijn-presentatie zonder poppetjes. */
+@font-face { font-family: "Futura PT"; font-weight: 300; src: url("../letters/futura-pt-300.woff2") format("woff2"); font-display: swap; }
+/* De zinnen van het scrollverhaal: Fraunces (SIL Open Font License), door de eigenaar gekozen uit zes proeven
+   omdat Futura er "te saai" voor was: een zachte schreefletter die bij de getekende plaat past. */
+@font-face { font-family: "Fraunces"; font-weight: 400; src: url("../letters/fraunces-400.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Futura PT"; font-weight: 400; src: url("../letters/futura-pt-400.woff2") format("woff2"); font-display: swap; }
+
+:root {
+  --papier: #f6f2e7;
+  --inkt: #14110f;
+  --zacht: #6b655c;
+  --letter: "Futura PT", "Jost", "Century Gothic", sans-serif;
+  --balk-h: 54px;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+html, body { margin: 0; min-height: 100%; overflow-x: clip; }
+body {
+  background: var(--papier);
+  color: var(--inkt);
+  font: 400 16px/1.45 var(--letter);
+}
+body[data-modus="vrij"] {
+  height: 100svh;
+  overflow: hidden;
+}
+
+/* Vaste, minimalistische bovenbalk */
+.balk {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--balk-h);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 0 20px;
+  background: var(--papier);
+}
+.merk-link { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
+.merk { height: 15px; width: auto; filter: invert(1); display: block; }
+
+.klok {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+body[data-modus="vrij"] .klok { display: none; }
+.klok button {
+  appearance: none;
+  font: 400 13.5px/1 var(--letter);
+  letter-spacing: 0.08em;
+  color: var(--zacht);
+  background: transparent;
+  border: 1.5px solid transparent;
+  padding: 6px 10px 7px;
+  cursor: pointer;
+  transition: color 140ms, background-color 140ms, border-color 140ms;
+}
+.klok button:hover { color: var(--inkt); border-color: rgba(20, 17, 15, 0.35); }
+.klok button[aria-current="step"] {
+  background: var(--inkt);
+  color: var(--papier);
+  border-color: var(--inkt);
+}
+
+.balk-acties {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.keuze { display: flex; gap: 2px; border: 1.5px solid var(--inkt); padding: 2px; background: var(--papier); }
+.keuze[hidden] { display: none; }
+.balk-acties button {
+  appearance: none;
+  font: 400 13.5px/1 var(--letter);
+  letter-spacing: 0.03em;
+  color: var(--inkt);
+  background: transparent;
+  border: 1.5px solid transparent;
+  padding: 5px 10px 6px;
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms, border-color 120ms;
+}
+.balk-acties button:hover { background: rgba(20, 17, 15, 0.08); }
+.balk-acties button:focus-visible,
+.klok button:focus-visible { outline: 2px solid var(--inkt); outline-offset: 2px; }
+.balk-acties button[aria-pressed="true"] { background: var(--inkt); color: var(--papier); }
+.balk-acties button.actie {
+  border: 1.5px solid var(--inkt);
+  padding: 6px 12px 7px;
+}
+
+/* Vast 3D-podium dat het hele venster onder de balk vult */
+.podium {
+  position: fixed;
+  top: var(--balk-h);
+  left: 20px;
+  right: 20px;
+  bottom: 18px;
+  z-index: 1;
+}
+.kader {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 3px solid var(--inkt);
+  overflow: hidden;
+  background: #a8d2e8;
+}
+#doek { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: default; }
+body[data-modus="vrij"] #doek { touch-action: none; }
+body[data-modus="vrij"] #doek { cursor: grab; }
+body[data-modus="vrij"] #doek:active { cursor: grabbing; }
+
+.melding {
+  position: absolute;
+  left: 20px;
+  bottom: 18px;
+  z-index: 5;
+  margin: 0;
+  padding: 7px 13px 8px;
+  background: var(--papier);
+  border: 1.5px solid var(--inkt);
+  font-size: 14px;
+}
+.melding[hidden] { display: none; }
+
+.cartouche {
+  position: absolute;
+  left: 22px;
+  bottom: 20px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 13px 9px;
+  background: var(--papier);
+  border: 2px solid var(--inkt);
+  box-shadow: 3px 3px 0 var(--inkt);
+  pointer-events: none;
+  max-width: 320px;
+}
+.cartouche strong { font-weight: 400; font-size: 14.5px; letter-spacing: 0.02em; color: var(--inkt); }
+.cartouche span { font-weight: 300; font-size: 12.5px; color: var(--zacht); }
+.cartouche[hidden] { display: none; }
+
+/* Live Sfeer-overlays direct op het 3D-canvas (GEEN z-index op .sfeer-textuur -> echte multiply/soft-light!) */
+.sfeer-textuur,
+.sfeer-vignet {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Preset Strip: geen filter, geen vignet, geen raster. De sfeer zit in het palet (stemmingen.js, STRIP);
+   hier alleen een dun kader en een heel lichte papiervezel, zoals een plaat op tekenpapier. */
+.kader[data-sfeer="strip"] #doek {
+  filter: none;
+}
+.kader[data-sfeer="strip"] .sfeer-textuur {
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.62' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.16 0 0 0 0.86  0 0.16 0 0 0.86  0 0 0.16 0 0.84  0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23s)'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+.kader[data-sfeer="strip"] .sfeer-vignet {
+  background: none;
+  box-shadow: inset 0 0 0 2px #0a1d26;
+}
+
+/* Preset Noir: 35mm film-noir korrel + vignet + diep contrast */
+.kader[data-sfeer="noir"] #doek {
+  filter: contrast(1.22) brightness(0.94) saturate(0.84);
+}
+.kader[data-sfeer="noir"] .sfeer-textuur {
+  mix-blend-mode: soft-light;
+  opacity: 0.68;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.85' intercept='-0.42'/%3E%3CfeFuncG type='linear' slope='1.85' intercept='-0.42'/%3E%3CfeFuncB type='linear' slope='1.85' intercept='-0.42'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+.kader[data-sfeer="noir"] .sfeer-vignet {
+  background: radial-gradient(ellipse at 50% 47%, transparent 34%, rgba(2, 6, 12, 0.72) 100%);
+}
+
+/* Preset Album: warm gedrukt Belgisch stripalbum (echte multiply papiervezel + fijn drukraster + dubbel kader) */
+.kader[data-sfeer="album"] #doek {
+  filter: contrast(1.14) saturate(1.05);
+}
+.kader[data-sfeer="album"] .sfeer-textuur {
+  mix-blend-mode: multiply;
+  opacity: 1;
+  background-color: #f6eed8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0.24 0 0 0 0.78  0 0.24 0 0 0.75  0 0 0.24 0 0.69  0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23p)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+.kader[data-sfeer="album"] .sfeer-vignet {
+  background:
+    radial-gradient(ellipse at 50% 48%, transparent 46%, rgba(10, 14, 20, 0.34) 100%),
+    radial-gradient(rgba(6, 10, 16, 0.20) 0.8px, transparent 0.8px);
+  background-size: 100% 100%, 3.8px 3.8px;
+  box-shadow: inset 0 0 0 3px #070a0d, inset 0 0 0 11px #f3ede0, inset 0 0 0 14px #070a0d;
+}
+
+/* ============================================================================
+   HET SCROLLVERHAAL: vier zinnen, groot en midden in het beeld, zonder kader.
+   Een zin blijft midden in het venster staan terwijl zijn deel voorbij scrolt (sticky) en komt op en verdwijnt
+   via app.js. Achter de letters ligt geen vak maar een inktwas die naar de randen uitvloeit, zodat de zin op een
+   lichte ochtend en op een donkere nacht leesbaar is en toch bij de plaat hoort.
+   ============================================================================ */
+.dag-spoor {
+  position: relative;
+  z-index: 6;
+  pointer-events: none;
+  padding-top: var(--balk-h);
+}
+body[data-modus="vrij"] .dag-spoor { display: none; }
+
+.hoofdstuk { min-height: 150svh; padding: 0 24px; }
+.hoofdstuk[data-stap="3"] { min-height: 100svh; }
+
+/* De zin zelf staat als letters in het dorp (app.js, bouwTitel) en hier alleen nog voor wie het beeld niet ziet
+   (schermlezer, zoekmachine). Wat hier zichtbaar blijft is het bijschrift in de onderste filmbalk en, bij het
+   laatste shot, de knoppen. */
+.zin {
+  position: sticky;
+  top: calc(100svh - var(--film-balk, 60px) * 0.5 - 22px);
+  width: fit-content;
+  max-width: calc(100vw - 48px);
+  margin: 0 auto;
+  text-align: center;
+  will-change: opacity;
+}
+.zin h1,
+.zin h2 {
+  position: absolute;
+  width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.zin-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: #e9b660;
+}
+.hoofdstuk[data-stap="3"] .zin { top: calc(100svh - var(--film-balk, 60px) - 96px); }
+.hoofdstuk[data-stap="3"] .zin-label { display: none; }
+.scroll-hint { display: none; }
+
+/* Bioscoopformaat: in het scrollverhaal dekken twee inktbalken het beeld af tot 2,39:1. De hoogte van een balk
+   volgt uit de maat van het kader zelf. Bij vrij rondkijken is het hele beeld te zien. */
+.kader { container-type: size; }
+.film-balk {
+  position: absolute; left: 0; right: 0; z-index: 3;
+  height: max(0px, calc((100cqh - 100cqw / 2.39) / 2));
+  background: #071318;
+  pointer-events: none;
+}
+.film-boven { top: 0; }
+.film-onder { bottom: 0; }
+body[data-modus="vrij"] .film-balk { display: none; }
+.knip { position: absolute; inset: 0; z-index: 4; background: #071318; opacity: 0; pointer-events: none; }
+body[data-modus="vrij"] .knip { display: none; }
+
+.slot-acties {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 0;
+}
+.knop-primair,
+.knop-lijn {
+  display: inline-flex;
+  align-items: center;
+  font: 400 15px/1 var(--letter);
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  padding: 11px 17px 12px;
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms, transform 120ms;
+}
+.knop-primair {
+  background: #f0d06e;
+  color: #0b111a;
+  border: 2px solid #06080b;
+}
+.knop-primair:hover { background: #f8df90; transform: translateY(-1px); }
+.knop-lijn {
+  background: transparent;
+  color: #f6f1e4;
+  border: 1.5px solid rgba(246, 241, 228, 0.42);
+}
+.knop-lijn:hover { border-color: #f6f1e4; background: rgba(246, 241, 228, 0.10); }
+
+@media (max-width: 780px) {
+  .balk { padding: 0 12px; gap: 8px; }
+  .merk { height: 13px; }
+  .klok button { padding: 5px 7px; font-size: 12px; }
+  .balk-acties button { padding: 4px 8px; font-size: 12px; }
+  .podium { left: 8px; right: 8px; bottom: 8px; }
+  .kader { border-width: 2px; }
+  .hoofdstuk { padding: 0 12px; }
+  .zin { padding: 0.8em 0.7em 1em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .klok button, .balk-acties button, .knop-primair, .knop-lijn { transition: none; }
+}
+
+/* Het ochtendverhaal: geen bijschriften; alleen het beeld. De delen houden hun hoogte, want die is de scrollweg. */
+body.ochtend .zin { display: none; }
+body.ochtend .hoofdstuk { min-height: 260svh; }
+
+/* Het begin: het beeld komt op uit de inkt zodra het dorp getekend is, en in het ochtendverhaal staat er kort een
+   titel in ("Blaricum 8:45"), die iets later opkomt en met het eerste scrollen verdwijnt (app.js). */
+.opkomst { position: absolute; inset: 0; z-index: 5; background: #071318; opacity: 1; pointer-events: none; transition: opacity 1.8s ease 0.15s; }
+body.klaar .opkomst { opacity: 0; }
+.openingstitel {
+  position: absolute; left: 0; right: 0; top: 50%; z-index: 6; transform: translateY(-50%);
+  display: none; flex-direction: column; align-items: center; gap: 0.5em;
+  color: #f1efd6; text-align: center; pointer-events: none;
+  text-shadow: 0 1px 18px rgba(6, 18, 24, 0.75), 0 0 3px rgba(6, 18, 24, 0.6);
+}
+body.ochtend .openingstitel { display: flex; }
+.openingstitel span { opacity: 0; transform: translateY(8px); transition: opacity 1.6s ease, transform 1.6s ease; }
+.openingstitel .plaats { font: 400 clamp(40px, 7vw, 104px)/1 "Fraunces", Georgia, serif; letter-spacing: -0.02em; transition-delay: 1.1s; }
+.openingstitel .uur { font: 400 clamp(17px, 1.9vw, 30px)/1 "Fraunces", Georgia, serif; letter-spacing: 0.34em; text-indent: 0.34em; color: #f1efd6; transition-delay: 1.9s; }
+body.klaar .openingstitel span { opacity: 1; transform: none; }
+body.afdruk .opkomst, body.afdruk .openingstitel span { transition: none; }
+
+/* De openingstitel van het ochtendverhaal (keuze van de eigenaar, variant A): het dorp blijft donker zolang de
+   titel er staat en komt op met het eerste scrollen (--titel loopt van 1 naar 0, app.js). "Blaricum" staat in
+   Theodosia Condensed, een haarlijn-schrijfletter; het uur blijft in Fraunces, want de cijfers van Theodosia zijn
+   klein niet te lezen. Zonder Theodosia (niet geladen) blijft de titel in Fraunces op de oude maat. */
+body.ochtend.klaar .opkomst { opacity: calc(0.62 * var(--titel, 1)); }
+body.gestart .opkomst { transition: none; }
+body.ochtend .openingstitel { text-shadow: none; }
+html.theodosia .openingstitel { gap: 0; }
+html.theodosia .openingstitel .plaats { font: 400 clamp(52px, 13.2vw, 210px)/1.25 "theodosia-condensed", "Fraunces", serif; letter-spacing: 0; }
+
+/* Theodosia Condensed, het webfont dat de eigenaar aanleverde (Adobe Fonts-licentie van de eigenaar; voorlopig
+   zelf gehost, later via de insluitcode van Adobe). Alleen voor de openingstitel. */
+@font-face { font-family: "theodosia-condensed"; src: url("../letters/theodosia-condensed.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+
+/* De dubbele punt van de tijd knippert als op een klok: een seconde aan, een seconde uit. */
+.openingstitel .uur i, .openingstitel .uur b { font: inherit; }
+.openingstitel .punt { animation: klokpunt 2s steps(1, end) infinite; }
+@keyframes klokpunt { 0% { opacity: 1; } 50% { opacity: 0; } }
+body.afdruk .openingstitel .punt { animation: none; }
+
+/* In de vrije 3D-stand hoort de openingstitel en het donker erachter niet over het beeld te liggen. */
+body[data-modus="vrij"] .openingstitel { display: none; }
+body[data-modus="vrij"] .opkomst { opacity: 0 !important; }
+
+/* Staand scherm (telefoon): geen filmbalken, het beeld vult het hele kader. */
+@media (orientation: portrait) { body.ochtend .film-balk { display: none; } }
+
+/* ---- De beeldvullende versie (body.vol): geen kader, geen balken, het beeld vult het venster. De teksten van
+   monastic.nl staan als bladopmaak over het beeld: een klein label, een grote kop in Fraunces en een smalle kolom
+   in Futura, links of rechts onderin, met een waas van inkt erachter zodat het op elke plaat leesbaar blijft. */
+.vol-laag { display: none; }
+body.vol { background: #071318; }
+body.vol .balk { background: transparent; height: 64px; padding: 0 clamp(18px, 3vw, 44px); pointer-events: none; }
+body.vol .balk .merk-link { pointer-events: auto; }
+body.vol .balk .merk { filter: drop-shadow(0 1px 8px rgba(6, 18, 24, 0.7)); height: 16px; }
+body.vol .balk-acties { display: none; }
+body.vol .podium { top: 0; left: 0; right: 0; bottom: 0; }
+body.vol .kader { border: 0; }
+body.vol .film-balk { display: none; }
+body.vol[data-modus="scroll"] .vol-laag { display: block; position: fixed; inset: 0; z-index: 15; pointer-events: none; color: #f1efd6; }
+.vol-cta {
+  position: absolute; top: 18px; right: clamp(18px, 3vw, 44px); pointer-events: auto;
+  font: 400 13px/1 var(--letter); letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; color: #f1efd6;
+  padding: 10px 16px 11px; border: 1.5px solid rgba(241, 239, 214, 0.75); background: rgba(7, 19, 24, 0.35);
+}
+.vol-cta:hover, .vol-cta:focus-visible { background: #f1efd6; color: #0a1d26; }
+.vol-voet {
+  position: absolute; left: clamp(18px, 3vw, 44px); right: clamp(18px, 3vw, 44px); bottom: 18px;
+  display: flex; justify-content: space-between; font: 400 12px/1 var(--letter); letter-spacing: 0.16em; text-transform: uppercase;
+  text-shadow: 0 1px 8px rgba(6, 18, 24, 0.8);
+}
+.vol-blok {
+  position: absolute; bottom: clamp(56px, 10vh, 110px); max-width: min(34rem, 44vw); opacity: 0; visibility: hidden;
+  will-change: opacity, transform;
+}
+.vol-blok.links { left: clamp(18px, 5vw, 84px); }
+.vol-blok.rechts { right: clamp(18px, 5vw, 84px); }
+.vol-blok.boven { bottom: auto; top: clamp(90px, 16vh, 170px); text-align: right; }
+.vol-blok::before {
+  content: ""; position: absolute; inset: -70px -110px -90px; z-index: -1;
+  background: radial-gradient(closest-side, rgba(7, 19, 24, 0.66), rgba(7, 19, 24, 0.42) 55%, rgba(7, 19, 24, 0));
+}
+.vol-label { margin: 0 0 1.1em; font: 400 12.5px/1 var(--letter); letter-spacing: 0.2em; text-transform: uppercase; }
+.vol-label b { font-weight: 400; color: #f3a83c; margin-right: 0.9em; }
+.vol-blok h1, .vol-blok h2 { margin: 0; font: 400 clamp(34px, 4.6vw, 72px)/1.04 "Fraunces", Georgia, serif; letter-spacing: -0.02em; text-wrap: balance; }
+.vol-blok h2.groot { font-size: clamp(38px, 5.6vw, 92px); }
+.vol-tekst { margin: 1.1em 0 0; max-width: 30em; font: 400 clamp(17px, 1.45vw, 22px)/1.5 var(--letter); }
+.vol-tekst.klein { font-size: 14px; letter-spacing: 0.08em; }
+.vol-knoppen { margin: 1.6em 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; pointer-events: auto; }
+.vol-knop { font: 400 14px/1 var(--letter); letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none; color: #0a1d26; background: #f3a83c; padding: 15px 22px 16px; }
+.vol-knop:hover, .vol-knop:focus-visible { background: #f1efd6; }
+.vol-link { font: 400 14px/1 var(--letter); letter-spacing: 0.12em; text-transform: uppercase; color: #f1efd6; text-underline-offset: 5px; }
+body.vol .hoofdstuk { min-height: 330svh; }
+@media (max-width: 780px) {
+  .vol-blok, .vol-blok.boven { left: 20px; right: 20px; max-width: none; top: auto; bottom: 64px; text-align: left; }
+  .vol-blok::before { inset: -60px -40px -90px; background: linear-gradient(to top, rgba(7, 19, 24, 0.86), rgba(7, 19, 24, 0.6) 60%, rgba(7, 19, 24, 0)); }
+  .vol-cta { top: 14px; right: 16px; padding: 8px 11px 9px; font-size: 11px; }
+  .vol-voet { left: 20px; right: 20px; bottom: 14px; font-size: 10.5px; }
+}
+
+/* De regels van de beeldvullende versie: één zin, midden onder in beeld, in Fraunces. Citaten cursief. */
+.vol-blok.regel {
+  left: 50%; right: auto; bottom: clamp(64px, 11vh, 120px); margin: 0; width: min(46rem, 86vw); max-width: none; margin-left: calc(min(46rem, 86vw) / -2);
+  text-align: center; font: 400 clamp(24px, 2.9vw, 44px)/1.18 "Fraunces", Georgia, serif; letter-spacing: -0.01em; text-wrap: balance;
+}
+.vol-blok.regel::before { inset: -50px -70px -70px; }
+.vol-blok.slot h2 { font-size: clamp(30px, 3.6vw, 56px); line-height: 1.1; }
+@media (max-width: 780px) {
+  .vol-blok.regel { left: 20px; right: 20px; width: auto; margin-left: 0; bottom: 72px; font-size: clamp(22px, 6.2vw, 30px); }
+}
+
+/* ---- De verteller: het vertelkader van een strip. Een bleek vlak met een inktrand en een verschoven schaduw,
+   linksboven in beeld, onder het woordmerk. Eén stem, korte regels. */
+.vol-blok.verteller {
+  left: clamp(18px, 3vw, 44px); right: auto; top: clamp(74px, 12vh, 120px); bottom: auto; margin: 0; max-width: min(24rem, 78vw);
+  padding: 0.7em 0.95em 0.8em; background: #dfe0aa; color: #0a1d26; border: 1.5px solid #0a1d26; box-shadow: 4px 4px 0 #0a1d26;
+  font: 400 clamp(17px, 1.5vw, 22px)/1.3 "Fraunces", Georgia, serif; letter-spacing: 0; text-wrap: balance;
+}
+.vol-blok.verteller::before { content: none; }
+.vol-blok.slot h2 { font-size: clamp(30px, 3.9vw, 60px); line-height: 1.08; }
+.vol-blok.slot .vol-link { text-transform: none; letter-spacing: 0.02em; font-size: 16px; }
+@media (max-width: 780px) {
+  .vol-blok.verteller { left: 16px; right: auto; top: 78px; bottom: auto; max-width: 78vw; font-size: 17px; }
+}
+
+/* ---- Na de film: de gewone pagina op papier. Ze schuift over het vaste beeld heen. */
+.na-film { display: none; }
+body.vol .na-film { display: block; position: relative; z-index: 30; background: var(--papier); color: var(--inkt); border-top: 3px solid var(--inkt); }
+.na-binnen { max-width: 70rem; margin: 0 auto; padding: clamp(56px, 10vh, 120px) clamp(20px, 5vw, 64px) clamp(64px, 10vh, 120px); }
+.na-label { margin: 0 0 1.4em; font: 400 12.5px/1 var(--letter); letter-spacing: 0.2em; text-transform: uppercase; }
+.na-film h2 { margin: 0; max-width: 22em; font: 400 clamp(30px, 4vw, 58px)/1.08 "Fraunces", Georgia, serif; letter-spacing: -0.02em; text-wrap: balance; }
+.na-intro { margin: 1.2em 0 0; max-width: 36em; font: 400 clamp(18px, 1.5vw, 22px)/1.5 var(--letter); }
+.na-rij { margin: clamp(40px, 7vh, 80px) 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(24px, 3vw, 48px); }
+.na-rij article { border-top: 1.5px solid var(--inkt); padding-top: 1.2em; display: flex; flex-direction: column; }
+.na-rij h3 { margin: 0 0 0.6em; font: 400 clamp(22px, 2vw, 28px)/1.15 "Fraunces", Georgia, serif; letter-spacing: -0.01em; }
+.na-rij p { margin: 0; font: 400 16.5px/1.5 var(--letter); }
+.na-rij ul { list-style: none; margin: 1.4em 0 0; padding: 0; }
+.na-rij li { display: flex; justify-content: space-between; gap: 1em; padding: 0.55em 0; border-top: 1px solid rgba(20, 17, 15, 0.22); font: 400 16px/1.3 var(--letter); }
+.na-rij li b { font-weight: 400; white-space: nowrap; }
+.na-rij a, .na-klein a { color: inherit; text-underline-offset: 4px; }
+.na-rij article > a { margin-top: 1.2em; font: 400 15px/1.3 var(--letter); }
+.na-klein { margin: 2.2em 0 0; font: 400 14.5px/1.5 var(--letter); color: var(--zacht, #5a554d); }
+.na-contact { margin-top: clamp(56px, 10vh, 110px); padding-top: clamp(32px, 5vh, 56px); border-top: 3px solid var(--inkt); }
+.na-knop { display: inline-block; margin-top: 1.6em; font: 400 14px/1 var(--letter); letter-spacing: 0.12em; text-transform: uppercase; text-decoration: none; color: #f6f2e7; background: var(--inkt); padding: 16px 24px 17px; }
+.na-knop:hover, .na-knop:focus-visible { background: #f3a83c; color: #0a1d26; }
+@media (max-width: 780px) { .na-rij { grid-template-columns: 1fr; } }
+
+/* ---- Proef "krant": de film zonder tekst, en de krant waar hij op eindigt als pagina. */
+.krant-plek { display: none; }
+body.krant .vol-blok, body.krant .vol-voet, body.krant .na-film { display: none; }
+body.krant .krant-plek { display: block; position: relative; z-index: 30; margin-top: -100svh; }
+.krant-pagina { background: var(--papier); color: var(--inkt); min-height: 100svh; width: 100%; opacity: 0; visibility: hidden; }
+.krant-pagina.vast { position: fixed; top: 0; left: 0; right: 0; }
+.krant-binnen { max-width: 1180px; margin: 0 auto; padding: clamp(18px, 4.6vh, 34px) clamp(18px, 4.4vw, 56px) 70px; }
+.krant-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-bottom: 3px solid var(--inkt); padding-bottom: 10px; }
+.krant-naam { font: 400 clamp(46px, 6.8vw, 86px)/0.9 "theodosia-condensed", "Fraunces", serif; white-space: nowrap; }
+.krant-kop small, .krant-lijn small, .krant-klein > small { font: 400 12px/1 var(--letter); letter-spacing: 0.2em; text-transform: uppercase; }
+.krant-lijn { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--inkt); }
+.krant-blad { display: grid; grid-template-columns: 1fr 2.3fr 1fr; gap: clamp(18px, 2.6vw, 34px); margin-top: 28px; }
+.krant-kolom h4 { margin: 0 0 8px; font: 400 21px/1.15 "Fraunces", Georgia, serif; }
+.krant-kolom h4 + .krant-grijs { margin-bottom: 22px; }
+.krant-grijs i { display: block; height: 7px; margin: 0 0 8px; background: #d9d2c2; }
+.krant-grijs i:nth-child(3n) { width: 82%; } .krant-grijs i:nth-child(4n) { width: 64%; }
+.krant-adv { border: 3px solid var(--inkt); padding: clamp(26px, 3.4vw, 44px) clamp(18px, 3.4vw, 44px) clamp(24px, 3vw, 38px); text-align: center; }
+.krant-adv img { height: clamp(18px, 2vw, 26px); filter: invert(1); }
+.krant-adv h1 { margin: clamp(22px, 2.8vw, 36px) 0 0; font: 400 clamp(38px, 5.2vw, 66px)/1.02 "Fraunces", Georgia, serif; letter-spacing: -0.02em; text-wrap: balance; }
+.krant-adv p { margin: 26px auto 0; max-width: 25em; font: 400 clamp(17px, 1.6vw, 20px)/1.45 var(--letter); }
+.krant-bel { display: inline-block; margin-top: 34px; padding: 17px 30px 18px; background: var(--inkt); color: var(--papier); font: 400 14px/1 var(--letter); letter-spacing: 0.16em; text-transform: uppercase; text-decoration: none; }
+.krant-bel:hover, .krant-bel:focus-visible { background: #f3a83c; color: #0a1d26; }
+.krant-adres { margin-top: 22px; font: 400 12.5px/1.5 var(--letter); letter-spacing: 0.16em; text-transform: uppercase; }
+.krant-klein { margin-top: 34px; border-top: 3px solid var(--inkt); padding-top: 12px; }
+.krant-rij { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; border: 1px solid var(--inkt); }
+.krant-rij div { padding: 18px 18px 20px; border-right: 1px solid var(--inkt); display: flex; flex-direction: column; }
+.krant-rij div:last-child { border-right: 0; }
+.krant-rij b { font: 400 22px/1.1 "Fraunces", Georgia, serif; }
+.krant-rij span { margin-top: 8px; font: 400 14.5px/1.45 var(--letter); }
+.krant-rij em { margin-top: 12px; font: 400 15px/1.3 var(--letter); font-style: normal; letter-spacing: 0.04em; }
+.krant-rij a { margin-top: 10px; font: 400 13.5px/1.3 var(--letter); color: inherit; text-underline-offset: 4px; }
+.krant-voet { margin: 18px 0 0; font: 400 13.5px/1.5 var(--letter); color: var(--zacht); }
+@media (max-width: 780px) {
+  .krant-blad { grid-template-columns: 1fr; }
+  .krant-kolom { display: none; }
+  .krant-rij { grid-template-columns: 1fr; }
+  .krant-rij div { border-right: 0; border-bottom: 1px solid var(--inkt); }
+  .krant-rij div:last-child { border-bottom: 0; }
+  .krant-lijn small:nth-child(2) { display: none; }
+}
